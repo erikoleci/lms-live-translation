@@ -19,7 +19,7 @@ export function useAudio(sessionId, getTeacherToken) {
   const store = useSessionStore()
   const error = ref(null)
   const silent = ref(false)
-  const pipeline = ref({ serverStt: false, recording: false })
+  const pipeline = ref({ serverStt: false, recording: false, ready: false })
   const supported = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia
 
   let stream = null
@@ -34,7 +34,7 @@ export function useAudio(sessionId, getTeacherToken) {
 
   const socket = useWebSocket(async () =>
     wsUrl(`/ws/sessions/${sessionId}/teacher-audio?token=${encodeURIComponent(await getTeacherToken())}`), { watchdogMs: 0 })
-  socket.on('PIPELINE_READY', (p) => { pipeline.value = p ?? pipeline.value })
+  socket.on('PIPELINE_READY', (p) => { pipeline.value = { ...(p ?? {}), ready: true } })
 
   async function start() {
     error.value = null
@@ -80,7 +80,10 @@ export function useAudio(sessionId, getTeacherToken) {
   }
 
   function onAudio(input, inputRate) {
-    if (store.isMuted || socket.status.value !== 'CONNECTED') { pending = []; pendingSamples = 0; return }
+    // Stream only when the server uses the audio (server STT and/or recording); with the free
+    // browser-STT path the microphone stays local and only recognized text is sent.
+    const needed = pipeline.value.serverStt || pipeline.value.recording
+    if (!needed || store.isMuted || socket.status.value !== 'CONNECTED') { pending = []; pendingSamples = 0; return }
     const pcm = downsample(input, inputRate)
     pending.push(pcm)
     pendingSamples += pcm.length
