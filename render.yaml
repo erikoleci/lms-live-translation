@@ -1,0 +1,25 @@
+# One free Render web service (UI + API + WebSockets from the same Docker image) + free PostgreSQL.
+databases:
+  - name: zana-live-db
+    databaseName: zana_live
+    plan: free
+
+services:
+  - type: web
+    name: zana
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: free
+    healthCheckPath: /q/health/live
+    envVars:
+      - key: DB_URL
+        sync: false   # "jdbc:" + the database's Internal Database URL, e.g. jdbc:postgresql://host/zana_live
+      - key: DB_USER
+        fromDatabase: { name: zana-live-db, property: user }
+      - key: DB_PASSWORD
+        fromDatabase: { name: zana-live-db, property: password }
+      - key: ZANA_TOKEN_SECRET
+        generateValue: true
+      - key: ZANA_PUBLIC_BASE_URL
+        sync: false   # e.g. https://zana.onrender.com

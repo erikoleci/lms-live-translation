@@ -2,7 +2,7 @@
   <v-container fluid class="pa-4 pa-sm-6">
 
     <!-- Header -->
-    <div class="d-flex align-center flex-wrap gap-3 mb-6">
+    <div class="d-flex align-center flex-wrap ga-3 mb-6">
       <v-avatar size="48" rounded="xl" class="mr-1">
         <v-img src="/zana.png" alt="ZANA" cover />
       </v-avatar>
@@ -14,6 +14,10 @@
         Sesion i Ri
       </v-btn>
     </div>
+
+    <v-alert v-if="loadError" type="error" variant="tonal" rounded="xl" class="mb-6" closable>
+      Nuk u lidh me serverin: {{ loadError }}
+    </v-alert>
 
     <!-- Stats cards -->
     <v-row class="mb-6">
@@ -30,7 +34,7 @@
 
     <!-- Ready to launch -->
     <template v-if="pendingSessions.length">
-      <div class="d-flex align-center gap-2 mb-3">
+      <div class="d-flex align-center ga-2 mb-3">
         <v-avatar color="blue" size="10" class="opacity-70" />
         <span class="text-body-1 font-weight-bold">Gati për Nisje</span>
         <v-chip size="small" color="blue" variant="tonal">{{ pendingSessions.length }}</v-chip>
@@ -44,7 +48,7 @@
 
     <!-- Active -->
     <template v-if="activeSessions.length">
-      <div class="d-flex align-center gap-2 mb-3">
+      <div class="d-flex align-center ga-2 mb-3">
         <v-avatar color="success" size="10" />
         <span class="text-body-1 font-weight-bold">Aktive Tani</span>
         <v-chip size="small" color="success" variant="tonal">{{ activeSessions.length }}</v-chip>
@@ -58,7 +62,7 @@
 
     <!-- Past -->
     <template v-if="endedSessions.length">
-      <div class="d-flex align-center gap-2 mb-3">
+      <div class="d-flex align-center ga-2 mb-3">
         <span class="text-body-1 font-weight-bold">Sesiont e Kaluara</span>
         <v-chip size="small" variant="tonal">{{ endedSessions.length }}</v-chip>
       </div>
@@ -89,26 +93,33 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useSessionStore } from '../../stores/session.js'
 import { useWorkspaceStore } from '../../stores/workspace.js'
 import SessionCard from '../../components/teacher/SessionCard.vue'
 import CreateSessionModal from '../../components/teacher/CreateSessionModal.vue'
+import { apiErrorMessage } from '../../services/api.js'
 
 const sessionStore = useSessionStore()
 const workspaceStore = useWorkspaceStore()
 const router = useRouter()
 const showCreate = ref(false)
 
+const loadError = ref('')
+onMounted(() => {
+  sessionStore.fetchSessions().then(() => { loadError.value = '' })
+    .catch((e) => { loadError.value = apiErrorMessage(e) })
+})
+
 const pendingSessions = computed(() => sessionStore.sessions.filter(s => ['CREATED', 'WAITING'].includes(s.status)))
 const activeSessions = computed(() => sessionStore.sessions.filter(s => ['ACTIVE', 'PAUSED'].includes(s.status)))
-const endedSessions = computed(() => sessionStore.sessions.filter(s => ['ENDED', 'EXPIRED'].includes(s.status)))
+const endedSessions = computed(() => sessionStore.sessions.filter(s => ['ENDED', 'EXPIRED', 'FAILED'].includes(s.status)))
 
 const stats = computed(() => [
   { label: 'Gjithsej Sesione', value: sessionStore.sessions.length, icon: 'mdi-video-wireless', color: 'primary' },
   { label: 'Aktive Tani', value: activeSessions.value.filter(s => s.status === 'ACTIVE').length, icon: 'mdi-broadcast', color: 'success' },
-  { label: 'Studentë Total', value: sessionStore.sessions.reduce((a, s) => a + s.participantCount, 0), icon: 'mdi-account-group', color: 'blue' },
+  { label: 'Studentë të lidhur', value: sessionStore.sessions.reduce((a, s) => a + (s.participantCount ?? 0), 0), icon: 'mdi-account-group', color: 'blue' },
   { label: 'Të Përfunduara', value: endedSessions.value.length, icon: 'mdi-check-circle', color: 'teal' },
 ])
 

@@ -54,6 +54,18 @@ const router = createRouter({
       component: () => import('../views/admin/ProviderConfig.vue'),
       meta: { role: 'admin', title: 'Provider Configuration' },
     },
+    {
+      path: '/admin/settings',
+      component: () => import('../views/admin/AdminSettings.vue'),
+      meta: { role: 'admin', title: 'Admin Settings' },
+    },
+    {
+      path: '/admin/monitor/:id',
+      component: () => import('../views/admin/AdminLiveMonitor.vue'),
+      meta: { role: 'admin', title: 'Live Monitor' },
+    },
+    { path: '/join/:code', redirect: to => `/student/join/${to.params.code}` },
+    { path: '/:pathMatch(.*)*', redirect: '/teacher' },
   ],
 })
 

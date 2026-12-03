@@ -1,0 +1,53 @@
+# Full stack for local use:  docker compose up --build   ->  http://localhost:8080
+# Optional free/local AI workers:  docker compose --profile local-ai up --build
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: zana_live
+      POSTGRES_USER: zana
+      POSTGRES_PASSWORD: zana
+    ports: ["5432:5432"]
+    volumes: [zana_pg_data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U zana"]
+      interval: 5s
+      retries: 10
+
+  app:
+    build: .
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/zana_live
+      DB_USER: zana
+      DB_PASSWORD: zana
+      ZANA_PUBLIC_BASE_URL: http://localhost:8080
+      ZANA_TOKEN_SECRET: change-me-to-a-long-random-string
+      # Paid providers stay disabled until a key is set AND the admin enables them:
+      # OPENAI_API_KEY: sk-...
+      # AZURE_SPEECH_KEY: ...
+      # AZURE_REGION: westeurope
+    ports: ["8080:8080"]
+    volumes: [zana_data:/app/data]
+
+  # ---- optional, free & local (spec 4.6 "on-premise AI engine") ----
+  stt-worker:            # faster-whisper with an OpenAI-compatible API -> provider WHISPER_LOCAL, endpoint http://stt-worker:8000
+    profiles: ["local-ai"]
+    image: fedirz/faster-whisper-server:latest-cpu
+    ports: ["8000:8000"]
+
+  translation-worker:    # LibreTranslate -> provider LIBRETRANSLATE, endpoint http://translation-worker:5000
+    profiles: ["local-ai"]
+    image: libretranslate/libretranslate:latest
+    command: ["--load-only", "it,en,sq"]
+    ports: ["5001:5000"]
+
+  redis:                 # only needed for multi-node deployments (ZANA_REDIS_ENABLED=true)
+    profiles: ["scale"]
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+
+volumes:
+  zana_pg_data:
+  zana_data:

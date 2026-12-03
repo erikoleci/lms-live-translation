@@ -1,5 +1,98 @@
-# Vue 3 + TypeScript + Vite
+# ZANA — LMS Live Translation & Captioning
 
-This template should help get you started developing with Vue 3 and TypeScript in Vite. The template uses Vue 3 `<script setup>` SFCs, check out the [script setup docs](https://v3.vuejs.org/api/sfc-script-setup.html#sfc-script-setup) to learn more.
+A Wordly-like live translation module for TILI. A teacher starts a live session, students join with a
+QR code and get real-time **captions**, **translations** (Italian, English, Albanian) and **translated
+audio** on their own devices.
 
-Learn more about the recommended Project Setup and IDE Support in the [Vue Docs TypeScript Guide](https://vuejs.org/guide/typescript/overview.html#project-setup).
+```
+/            Vue 3 + Vite + Vuetify frontend
+/backend     Java 21 + Quarkus backend (REST + WebSockets, PostgreSQL)
+Dockerfile   one image: Quarkus serves the built frontend (UI, API and WebSockets on one origin)
+```
+
+## Run it
+
+**Everything with Docker** (PostgreSQL + app):
+
+```bash
+docker compose up --build          # http://localhost:8080
+```
+
+**Development** (hot reload):
+
+```bash
+cd backend && docker compose up -d && mvn quarkus:dev    # API on :8080, Swagger UI at /q/swagger-ui
+npm install && npm run dev                                 # UI on :5000 (proxies /api and /ws to :8080)
+```
+
+Open `/#/teacher`, create a session, press **Fillo**, and open the join link/QR on another device.
+
+## Free by default — no paid AI account needed
+
+| Step | Default (free) | Optional upgrades (enable in *Admin → Providers*) |
+|---|---|---|
+| Speech-to-text | Teacher's browser (Web Speech API, Chrome/Edge) → `/ws/.../teacher-text` | `WHISPER_LOCAL` (faster-whisper worker, free & private), `OPENAI_WHISPER`, `AZURE_SPEECH` |
+| Translation | `GOOGLE_FREE` → falls back to `MYMEMORY_FREE` | `LIBRETRANSLATE` (self-hosted, free), `OPENAI_TRANSLATION`, `AZURE_TRANSLATOR` |
+| Text-to-speech | `GOOGLE_FREE_TTS` (MP3, also Albanian) → student device voice if no server TTS | `PIPER_LOCAL`, `OPENAI_TTS`, `AZURE_TTS` |
+
+Notes:
+* The free Google translate endpoint is often blocked from cloud/datacenter IPs; the fallback chain and a
+  circuit breaker then move to MyMemory automatically. Set `MYMEMORY_EMAIL` to raise MyMemory's free quota
+  from ~5k to ~50k words/day, or run LibreTranslate (`docker compose --profile local-ai up`).
+* Paid providers only run when their key is set on the server **and** the admin enables them. Keys are
+  read from environment variables (`OPENAI_API_KEY`, `AZURE_SPEECH_KEY`, `AZURE_REGION`,
+  `AZURE_TRANSLATOR_KEY`, …) and are never sent to the browser.
+* Provider priority, fallback, timeouts, languages, voices and monthly cost limits are edited at runtime
+  (no code change); every call is logged in `usage_log` (no audio or text stored there).
+
+## How it maps to the specification
+
+| Spec | Where |
+|---|---|
+| 4.1 Session management, states `CREATED/WAITING/ACTIVE/PAUSED/ENDED/FAILED/EXPIRED`, OPEN/CLOSED access, auto-expiry, max duration | `SessionService`, `SessionExpiryScheduler`, `PATCH /api/sessions/{id}/state` |
+| 4.2 Audio capture: permission, level meter, mute, reconnect, no-audio warning, 16 kHz PCM16 chunks of 250 ms, optional server-side recording | `useAudio.js`, `TeacherAudioSocket`, `RecordingService` |
+| 4.3 STT partial/final, confidence, timestamps, language detection | `AbstractSegmentingSttProvider` (VAD + utterances), `useBrowserStt.js` |
+| 4.4 Translation: debounced partials, final re-translation, cache, fallback | `TranslationOrchestrator`, `ProviderRegistry` |
+| 4.5 TTS only for requested languages/voices, per-student queue without overlap, AI voice disclosure, fallback "disable audio, keep captions" | `TtsOrchestrator`, `useTtsQueue.js`, `LiveCaptions.vue` |
+| 4.6 On-premise engine | `WHISPER_LOCAL`, `LIBRETRANSLATE`, `PIPER_LOCAL` adapters + `docker-compose.yml` profile `local-ai` |
+| 6.1 REST endpoints | `backend/.../rest/*` (OpenAPI at `/q/openapi`) |
+| 6.2 WebSockets + events | `/ws/sessions/{id}/teacher-audio`, `/ws/sessions/{id}/student`, `/ws/admin/live-sessions/{id}` (+ `/teacher-text` for browser STT) |
+| 6.3 Provider abstraction + fallback | `SpeechToTextProvider`, `TranslationProvider`, `TextToSpeechProvider`, `ProviderRegistry` |
+| 8 Data model | Flyway migrations `V1`–`V3` |
+| 9 Realtime rules (sequence numbers, final replaces partial, latency) | `TranscriptService` |
+| 11 Security & privacy | no raw audio by default, transcript storage switch, retention purge (`RetentionScheduler`), signed short-lived join tokens (`WsTokenService`), consent notice, export can be disabled |
+| 12 Admin configuration | `/api/admin/settings`, *Admin → Cilësimet* |
+| Usage statistics | `/api/admin/usage`, *Admin → Statistika* |
+
+## Authentication
+
+* **MVP (default):** no SSO. Teacher/admin screens identify the user with `X-Zana-User` / `X-Zana-Roles`
+  headers (editable in the sidebar). Students are anonymous and receive a signed join token.
+* **Production / Keycloak:** set `OIDC_ENABLED=true`, `ZANA_AUTH_DEV_MODE=false`, `OIDC_URL`,
+  `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`. Roles `teacher` / `admin` come from `realm_access.roles`.
+  CLOSED sessions then require an authenticated user.
+* Set `ZANA_TOKEN_SECRET` to a long random value (required when running more than one node).
+
+## Configuration (environment)
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `DB_URL`, `DB_USER`, `DB_PASSWORD` | local `zana_live` | PostgreSQL |
+| `ZANA_PUBLIC_BASE_URL` | `http://localhost:5000` | public frontend URL used in QR codes |
+| `ZANA_STORAGE_DIR` | `./data` | TTS audio chunks and optional recordings |
+| `ZANA_TOKEN_SECRET` | random per start | signs join/WebSocket tokens |
+| `ZANA_REDIS_ENABLED`, `REDIS_URL` | `false` | Redis pub/sub for horizontal scaling |
+| `ALLOWED_ORIGINS` | `*` | CORS when the UI is hosted elsewhere |
+| `VITE_API_BASE_URL` / `VITE_WS_BASE_URL` | same origin | only when the frontend is deployed separately (e.g. Vercel) |
+
+## Tests
+
+`cd backend && mvn verify` runs an end-to-end API/WebSocket flow against PostgreSQL
+(create → join → speak → partial/final → pause → end → export). CI (`.github/workflows/ci.yml`) also builds
+the frontend and the Docker image, and checks the free providers against the live services.
+
+## Not in this MVP (spec "Phase 2")
+
+Glossary support, speaker diarization, lecture summaries, gradebook integration, multi-teacher sessions,
+recorded-lecture upload, AWS providers, LMS course-membership checks (hook in `LmsIntegrationService`) and
+attaching transcripts to the LMS course.

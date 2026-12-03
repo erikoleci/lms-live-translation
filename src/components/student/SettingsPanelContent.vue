@@ -1,17 +1,17 @@
 <template>
-  <div class="pa-4 d-flex flex-column gap-4">
+  <div class="pa-4 d-flex flex-column ga-4">
 
     <!-- Language -->
     <v-card rounded="xl" elevation="0" border>
       <v-card-title class="text-body-2 font-weight-bold pt-3 px-4">
         <v-icon start size="16" color="primary">mdi-translate</v-icon>
-        Display Language
+        Gjuha e shfaqjes
       </v-card-title>
       <v-card-text class="px-4 pb-4">
-        <LanguageSelector :model-value="selectedLanguage" @update:model-value="emit('update:selectedLanguage', $event)" />
+        <LanguageSelector :model-value="selectedLanguage" :languages="languages" @update:model-value="emit('update:selectedLanguage', $event)" />
         <v-switch
           :model-value="showOriginal"
-          label="Show original text"
+          label="Shfaq edhe tekstin origjinal"
           color="primary" density="compact" hide-details class="mt-3"
           @update:model-value="emit('update:showOriginal', $event)"
         />
@@ -22,7 +22,7 @@
     <v-card rounded="xl" elevation="0" border>
       <v-card-title class="text-body-2 font-weight-bold pt-3 px-4">
         <v-icon start size="16" color="primary">mdi-format-size</v-icon>
-        Caption Size
+        Madhësia e tekstit
       </v-card-title>
       <v-card-text class="px-4 pb-4">
         <v-slider
@@ -31,7 +31,7 @@
           track-color="grey-lighten-2" thumb-label
           @update:model-value="emit('update:captionFontSize', $event)"
         />
-        <div class="d-flex gap-2 flex-wrap">
+        <div class="d-flex ga-2 flex-wrap">
           <v-btn
             v-for="size in [14, 18, 24, 32]" :key="size"
             size="small" rounded="lg"
@@ -53,7 +53,7 @@
         <v-switch
           :model-value="audioEnabled"
           :color="audioEnabled ? 'success' : 'grey'"
-          :label="audioEnabled ? 'Translated audio: ON' : 'Translated audio: OFF'"
+          :label="audioEnabled ? 'Audio e përkthyer: ON' : 'Audio e përkthyer: OFF'"
           density="comfortable" hide-details class="mb-3"
           @update:model-value="emit('update:audioEnabled', $event)"
         />
@@ -63,44 +63,32 @@
           color="orange-lighten-5"
           border="orange-lighten-3"
           rounded="lg"
-          class="d-flex align-center gap-2 pa-2 mb-4"
+          class="d-flex align-center ga-2 pa-2 mb-4"
         >
           <v-icon size="14" color="orange">mdi-robot</v-icon>
-          <span class="text-caption text-medium-emphasis">Audio is AI-generated. Voice may not reflect a real person.</span>
+          <span class="text-caption text-medium-emphasis">Audio gjenerohet nga AI — nuk është zëri i një personi real.</span>
         </v-sheet>
 
-        <p class="text-caption text-medium-emphasis font-weight-bold text-uppercase mb-2">Select Voice</p>
-        <div class="d-flex flex-wrap gap-2">
+        <p class="text-caption text-medium-emphasis font-weight-bold text-uppercase mb-2">Zgjidh zërin</p>
+        <div class="d-flex flex-wrap ga-2">
           <v-btn
             v-for="voice in availableVoices" :key="voice.code"
             size="small" rounded="lg"
             :variant="selectedVoice === voice.code ? 'flat' : 'outlined'"
             :color="selectedVoice === voice.code ? 'primary' : 'default'"
-            :prepend-icon="voice.gender === 'FEMALE' ? 'mdi-gender-female' : voice.gender === 'MALE' ? 'mdi-gender-male' : 'mdi-gender-non-binary'"
+            :prepend-icon="voice.icon"
             @click="emit('update:selectedVoice', voice.code)"
           >{{ voice.name }}</v-btn>
-          <p v-if="!availableVoices.length" class="text-caption text-disabled ma-0">No voices available for this language.</p>
+          <p v-if="!availableVoices.length" class="text-caption text-disabled ma-0">Nuk ka zëra për këtë gjuhë.</p>
         </div>
       </v-card-text>
     </v-card>
 
-    <!-- Participants -->
+    <!-- Session info -->
     <v-card rounded="xl" elevation="0" border>
-      <v-card-title class="text-body-2 font-weight-bold pt-3 px-4">
-        <v-icon start size="16" color="primary">mdi-account-group</v-icon>
-        Participants ({{ participantCount }})
-      </v-card-title>
-      <v-card-text class="px-4 pb-4">
-        <div v-if="participants.length" class="d-flex flex-column gap-2">
-          <div v-for="p in participants" :key="p.id" class="d-flex align-center gap-2">
-            <v-avatar size="28" :color="p.connectionStatus === 'CONNECTED' ? 'primary' : 'grey'" class="flex-shrink-0">
-              <span class="text-caption text-white font-weight-bold">{{ p.anonymousName[0] }}</span>
-            </v-avatar>
-            <span class="text-caption flex-grow-1 text-truncate">{{ p.anonymousName }}</span>
-            <LanguageBadge :lang="p.targetLanguage" />
-          </div>
-        </div>
-        <p v-else class="text-caption text-disabled ma-0">No participants yet.</p>
+      <v-card-text class="px-4 py-3 d-flex align-center ga-2">
+        <v-icon size="16" color="primary">mdi-account-group</v-icon>
+        <span class="text-caption">{{ participantCount }} studentë të lidhur</span>
       </v-card-text>
     </v-card>
 
@@ -117,10 +105,10 @@ defineProps({
   audioEnabled: Boolean,
   selectedVoice: String,
   availableVoices: { type: Array, default: () => [] },
-  participants: { type: Array, default: () => [] },
   participantCount: { type: Number, default: 0 },
   captionFontSize: { type: Number, default: 18 },
   hideClose: Boolean,
+  languages: { type: Array, default: () => ['SQ', 'EN', 'IT'] },
 })
 
 const emit = defineEmits([

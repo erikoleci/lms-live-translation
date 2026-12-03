@@ -1,6 +1,6 @@
 <template>
   <v-container fluid class="pa-3 pa-sm-4 pa-md-6">
-    <div class="d-flex align-center flex-wrap gap-3 mb-4 mb-sm-6">
+    <div class="d-flex align-center flex-wrap ga-3 mb-4 mb-sm-6">
       <div class="flex-grow-1">
         <h1 class="text-h6 text-sm-h5 font-weight-bold">Workspaces &amp; Classes</h1>
         <p class="text-body-2 text-medium-emphasis">Manage schools, institutes, and their classes</p>
@@ -61,7 +61,7 @@
             <v-row>
               <v-col v-for="cls in selectedClasses" :key="cls.id" cols="12" sm="6">
                 <v-card rounded="xl" elevation="0" border hover class="pa-4 h-100">
-                  <div class="d-flex align-center gap-3 mb-3">
+                  <div class="d-flex align-center ga-3 mb-3">
                     <v-avatar color="teal" size="40" rounded="lg">
                       <v-icon color="white" size="20">mdi-google-classroom</v-icon>
                     </v-avatar>
@@ -100,7 +100,7 @@
     <!-- Create Workspace Dialog -->
     <v-dialog v-model="showCreateWs" max-width="440" persistent>
       <v-card rounded="xl">
-        <v-card-title class="pt-6 px-6 d-flex align-center gap-2">
+        <v-card-title class="pt-6 px-6 d-flex align-center ga-2">
           <v-avatar color="primary" size="32" rounded="lg"><v-icon color="white" size="18">mdi-plus</v-icon></v-avatar>
           New Workspace
           <v-spacer /><v-btn icon="mdi-close" variant="text" @click="showCreateWs = false" />
@@ -109,7 +109,7 @@
           <v-text-field v-model="wsForm.name" label="Workspace Name" placeholder="e.g. UNIZKM" prepend-inner-icon="mdi-domain" class="mb-3" />
           <v-text-field v-model="wsForm.description" label="Description" placeholder="e.g. Universiteti i Gjakovës" prepend-inner-icon="mdi-text" />
         </v-card-text>
-        <v-card-actions class="px-6 pb-6 gap-2">
+        <v-card-actions class="px-6 pb-6 ga-2">
           <v-spacer />
           <v-btn variant="text" @click="showCreateWs = false">Cancel</v-btn>
           <v-btn color="primary" variant="flat" rounded="lg" @click="createWorkspace">Create</v-btn>
@@ -120,7 +120,7 @@
     <!-- Create Class Dialog -->
     <v-dialog v-model="showCreateClass" max-width="440" persistent>
       <v-card rounded="xl">
-        <v-card-title class="pt-6 px-6 d-flex align-center gap-2">
+        <v-card-title class="pt-6 px-6 d-flex align-center ga-2">
           <v-avatar color="teal" size="32" rounded="lg"><v-icon color="white" size="18">mdi-plus</v-icon></v-avatar>
           New Class — {{ selectedWs?.name }}
           <v-spacer /><v-btn icon="mdi-close" variant="text" @click="showCreateClass = false" />
@@ -129,7 +129,7 @@
           <v-text-field v-model="classForm.name" label="Class Name" placeholder="e.g. Klasa 001" prepend-inner-icon="mdi-google-classroom" class="mb-3" />
           <v-text-field v-model="classForm.description" label="Description" placeholder="e.g. Informatikë — Viti I" prepend-inner-icon="mdi-text" />
         </v-card-text>
-        <v-card-actions class="px-6 pb-6 gap-2">
+        <v-card-actions class="px-6 pb-6 ga-2">
           <v-spacer />
           <v-btn variant="text" @click="showCreateClass = false">Cancel</v-btn>
           <v-btn color="teal" variant="flat" rounded="lg" @click="createClass">Create</v-btn>
@@ -145,7 +145,7 @@
           <p class="text-body-1 font-weight-bold">Delete "{{ deletingClass?.name }}"?</p>
           <p class="text-body-2 text-medium-emphasis mt-1">All session data linked to this class will be unlinked. This cannot be undone.</p>
         </v-card-text>
-        <v-card-actions class="px-6 pb-6 gap-2">
+        <v-card-actions class="px-6 pb-6 ga-2">
           <v-spacer />
           <v-btn variant="text" @click="deleteDialog = false">Cancel</v-btn>
           <v-btn color="error" variant="flat" rounded="lg" @click="doDelete">Delete</v-btn>

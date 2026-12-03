@@ -1,15 +1,16 @@
 <template>
   <v-container fluid class="pa-3 pa-sm-4 pa-md-6">
 
-    <div class="d-flex align-center flex-wrap gap-3 mb-4 mb-sm-6">
+    <div class="d-flex align-center flex-wrap ga-3 mb-4 mb-sm-6">
       <div class="flex-grow-1">
-        <h1 class="text-h6 text-sm-h5 font-weight-bold">Admin Dashboard</h1>
-        <p class="text-body-2 text-medium-emphasis">System overview and configuration</p>
+        <h1 class="text-h6 text-sm-h5 font-weight-bold">Paneli i Administratorit</h1>
+        <p class="text-body-2 text-medium-emphasis">Përmbledhje e sistemit — 30 ditët e fundit</p>
       </div>
-      <v-btn color="primary" variant="tonal" prepend-icon="mdi-cog" to="/admin/providers" rounded="lg">
-        <span class="d-none d-sm-inline">Manage </span>Providers
-      </v-btn>
+      <v-btn color="primary" variant="tonal" prepend-icon="mdi-tune" to="/admin/settings" rounded="lg">Cilësimet</v-btn>
+      <v-btn color="primary" variant="tonal" prepend-icon="mdi-server-network" to="/admin/providers" rounded="lg">Providers</v-btn>
     </div>
+
+    <v-alert v-if="error" type="error" variant="tonal" rounded="xl" class="mb-4">{{ error }}</v-alert>
 
     <!-- KPI row -->
     <v-row class="mb-4 mb-sm-6">
@@ -29,7 +30,27 @@
     <v-row>
       <!-- Usage chart -->
       <v-col cols="12" md="8">
-        <UsageChart :stats="providerStore.usageStats" />
+        <UsageChart :daily="usage?.daily ?? []" title="Përdorimi ditor" />
+
+        <!-- Live sessions -->
+        <v-card rounded="xl" elevation="0" border class="mt-4">
+          <v-card-title class="text-body-1 font-weight-bold pt-4 px-4">
+            <v-icon start color="success">mdi-broadcast</v-icon>Sesione në vazhdim
+          </v-card-title>
+          <v-card-text class="px-4 pb-4">
+            <p v-if="!liveSessions.length" class="text-caption text-disabled ma-0">Asnjë sesion aktiv tani.</p>
+            <v-list v-else density="compact" class="pa-0">
+              <v-list-item v-for="s in liveSessions" :key="s.id" rounded="lg" border class="mb-1">
+                <v-list-item-title class="text-body-2 font-weight-bold">{{ s.title }}</v-list-item-title>
+                <v-list-item-subtitle class="text-caption">{{ s.teacherId }} · {{ s.participantCount }} studentë · {{ s.joinCode }}</v-list-item-subtitle>
+                <template #append>
+                  <StatusChip :status="s.status" class="mr-2" />
+                  <v-btn size="small" variant="tonal" prepend-icon="mdi-monitor-eye" :to="`/admin/monitor/${s.id}`">Monitoro</v-btn>
+                </template>
+              </v-list-item>
+            </v-list>
+          </v-card-text>
+        </v-card>
       </v-col>
 
       <!-- Provider health -->
@@ -37,13 +58,13 @@
         <v-card rounded="xl" elevation="0" border height="100%">
           <v-card-title class="text-body-1 font-weight-bold pt-4 px-4">
             <v-icon start color="primary">mdi-server-network</v-icon>
-            Provider Health
+            Providers
           </v-card-title>
           <v-card-text class="px-4 pb-2">
             <div v-if="!providerStore.providers.length" class="text-center py-8">
               <v-icon size="40" color="grey-lighten-2">mdi-server-off</v-icon>
-              <p class="text-caption text-disabled mt-2">No providers configured yet.</p>
-              <v-btn size="small" variant="tonal" to="/admin/providers" class="mt-2" rounded="lg">Configure</v-btn>
+              <p class="text-caption text-disabled mt-2">Nuk ka providers të konfiguruar.</p>
+              <v-btn size="small" variant="tonal" to="/admin/providers" class="mt-2" rounded="lg">Konfiguro</v-btn>
             </div>
             <v-list v-else density="compact" nav class="pa-0">
               <v-list-item
@@ -55,9 +76,9 @@
                     {{ p.enabled ? 'mdi-check-circle' : 'mdi-minus-circle' }}
                   </v-icon>
                 </template>
-                <v-list-item-title class="text-body-2">{{ p.name }}</v-list-item-title>
+                <v-list-item-title class="text-body-2">{{ p.displayName }}</v-list-item-title>
                 <template #append>
-                  <div class="d-flex align-center gap-1">
+                  <div class="d-flex align-center ga-1">
                     <v-chip size="x-small" :color="typeColor(p.providerType)" variant="tonal">{{ p.providerType }}</v-chip>
                     <span class="text-caption text-disabled">P{{ p.priority }}</span>
                   </div>
@@ -66,7 +87,7 @@
             </v-list>
           </v-card-text>
           <v-card-actions v-if="providerStore.providers.length" class="px-4 pb-4 pt-0">
-            <v-btn variant="tonal" size="small" to="/admin/providers" prepend-icon="mdi-cog" block rounded="lg">Configure</v-btn>
+            <v-btn variant="tonal" size="small" to="/admin/providers" prepend-icon="mdi-cog" block rounded="lg">Konfiguro</v-btn>
           </v-card-actions>
         </v-card>
       </v-col>
@@ -78,7 +99,7 @@
         <v-card rounded="xl" elevation="0" border>
           <v-card-title class="text-body-1 font-weight-bold pt-4 px-4">
             <v-icon start color="primary">mdi-translate</v-icon>
-            Supported Languages
+            Gjuhët e aktivizuara
           </v-card-title>
           <v-card-text class="px-4 pb-3">
             <v-list density="compact" nav class="pa-0">
@@ -89,10 +110,10 @@
                 <v-list-item-title class="text-body-2 font-weight-bold">{{ lang.name }}</v-list-item-title>
                 <v-list-item-subtitle class="text-caption">{{ lang.code }}</v-list-item-subtitle>
                 <template #append>
-                  <div class="d-flex gap-1">
-                    <v-chip size="x-small" color="success" variant="tonal">STT</v-chip>
-                    <v-chip size="x-small" color="purple" variant="tonal">TL</v-chip>
-                    <v-chip size="x-small" color="teal" variant="tonal">TTS</v-chip>
+                  <div class="d-flex ga-1">
+                    <v-chip size="x-small" :color="lang.source ? 'success' : 'grey'" variant="tonal">Burim</v-chip>
+                    <v-chip size="x-small" :color="lang.target ? 'purple' : 'grey'" variant="tonal">Përkthim</v-chip>
+                    <v-chip size="x-small" color="teal" variant="tonal">{{ lang.voices }} zëra</v-chip>
                   </div>
                 </template>
               </v-list-item>
@@ -106,7 +127,7 @@
         <v-card rounded="xl" elevation="0" border>
           <v-card-title class="text-body-1 font-weight-bold pt-4 px-4">
             <v-icon start color="primary">mdi-shield-check</v-icon>
-            Session Policy
+            Politikat
           </v-card-title>
           <v-card-text class="px-4 pb-3">
             <v-list density="compact" nav class="pa-0">
@@ -127,49 +148,68 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useProviderStore } from '../../stores/provider.js'
-import { useSessionStore } from '../../stores/session.js'
+import { adminApi } from '../../services/providerApi.js'
+import { apiErrorMessage } from '../../services/api.js'
+import { LANGUAGE_META } from '../../stores/config.js'
 import UsageChart from '../../components/admin/UsageChart.vue'
+import StatusChip from '../../components/shared/StatusChip.vue'
 
 const providerStore = useProviderStore()
-const sessionStore = useSessionStore()
+const usage = ref(null)
+const settings = ref(null)
+const liveSessions = ref([])
+const error = ref('')
+let timer = null
+
+async function load() {
+  try {
+    const [u, s, l] = await Promise.all([adminApi.usage(30), adminApi.settings(), adminApi.liveSessions()])
+    usage.value = u
+    settings.value = s
+    liveSessions.value = l
+    error.value = ''
+  } catch (e) {
+    error.value = apiErrorMessage(e, 'Të dhënat e adminit nuk u ngarkuan (nevojitet roli admin).')
+  }
+}
+
+onMounted(() => {
+  providerStore.fetchProviders().catch(() => {})
+  load()
+  timer = setInterval(() => adminApi.liveSessions().then(l => { liveSessions.value = l }).catch(() => {}), 10000)
+})
+onUnmounted(() => clearInterval(timer))
 
 const kpis = computed(() => [
-  {
-    label: 'Active Sessions',
-    value: sessionStore.sessions.filter(s => s.status === 'ACTIVE').length,
-    icon: 'mdi-broadcast', color: 'success',
-  },
-  {
-    label: 'Total Participants',
-    value: sessionStore.sessions.reduce((a, s) => a + s.participantCount, 0),
-    icon: 'mdi-account-group', color: 'blue',
-  },
-  {
-    label: 'Total Sessions',
-    value: sessionStore.sessions.length,
-    icon: 'mdi-video-wireless', color: 'purple',
-  },
-  {
-    label: 'Providers',
-    value: providerStore.providers.filter(p => p.enabled).length + ' / ' + providerStore.providers.length,
-    icon: 'mdi-server-network', color: 'orange',
-  },
+  { label: 'Sesione aktive', value: usage.value?.activeSessions ?? 0, icon: 'mdi-broadcast', color: 'success' },
+  { label: 'Studentë (30 ditë)', value: usage.value?.participants ?? 0, icon: 'mdi-account-group', color: 'blue' },
+  { label: 'Minuta live', value: usage.value?.totalMinutes ?? 0, icon: 'mdi-clock-outline', color: 'purple' },
+  { label: 'Kosto e vlerësuar', value: `$${((usage.value?.estimatedCostCents ?? 0) / 100).toFixed(2)}`, icon: 'mdi-cash', color: 'orange' },
 ])
 
-const languages = [
-  { code: 'IT', name: 'Italian', flag: '🇮🇹' },
-  { code: 'EN', name: 'English', flag: '🇬🇧' },
-  { code: 'SQ', name: 'Albanian', flag: '🇦🇱' },
-]
-const policies = [
-  { label: 'Max Participants', description: 'Default session limit', value: '300' },
-  { label: 'Transcript Retention', description: 'Auto-delete after', value: '90 days' },
-  { label: 'Audio Recording', description: 'Default setting', value: 'Disabled' },
-  { label: 'Session Max Duration', description: 'Auto-expire after', value: '8 hours' },
-  { label: 'Provider Fallback', description: 'On primary failure', value: 'Enabled' },
-]
+const languages = computed(() => ['IT', 'EN', 'SQ'].map(code => ({
+  code,
+  name: LANGUAGE_META[code].label,
+  flag: LANGUAGE_META[code].flag,
+  source: settings.value?.enabledSourceLanguages?.includes(code),
+  target: settings.value?.enabledTargetLanguages?.includes(code),
+  voices: settings.value?.voicesPerLanguage?.[code]?.length ?? 0,
+})))
+
+const policies = computed(() => {
+  const s = settings.value
+  if (!s) return []
+  return [
+    { label: 'Maksimumi i studentëve', description: 'Për sesion', value: s.maxParticipantsPerSession },
+    { label: 'Ruajtja e transkriptit', description: s.storeTranscripts ? 'Fshihet automatikisht pas' : 'Transkriptet nuk ruhen', value: s.storeTranscripts ? `${s.transcriptRetentionDays} ditë` : 'Joaktiv' },
+    { label: 'Regjistrimi i audios', description: 'Mbajtja e regjistrimeve', value: s.allowRecording ? `${s.recordingRetentionDays} ditë` : 'I ndaluar' },
+    { label: 'Kohëzgjatja maksimale', description: 'Sesioni mbyllet pas', value: `${s.sessionMaxDurationMinutes} min` },
+    { label: 'Buxheti për sesion', description: 'Providers me pagesë', value: `$${(s.costBudgetPerSessionCents / 100).toFixed(2)}` },
+  ]
+})
+
 const typeColors = { STT: 'blue', TRANSLATION: 'purple', TTS: 'teal' }
 function typeColor(t) { return typeColors[t] }
 </script>

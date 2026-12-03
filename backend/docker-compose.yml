@@ -1,0 +1,13 @@
+# Dependencies for running the backend with `mvn quarkus:dev` (see README).
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: zana_live
+      POSTGRES_USER: zana
+      POSTGRES_PASSWORD: zana
+    ports: ["5432:5432"]
+    volumes: [zana_pg_data:/var/lib/postgresql/data]
+
+volumes:
+  zana_pg_data:

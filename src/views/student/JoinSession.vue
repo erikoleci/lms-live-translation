@@ -18,10 +18,13 @@
 
       <v-card-text class="px-6 pb-2">
 
-        <!-- Alert AI consent -->
-        <v-alert type="info" variant="tonal" rounded="xl" density="compact" class="mb-5"
-          icon="mdi-robot-outline" border="start">
-          <span class="text-caption">Ky sesion përdor AI për caption dhe audio live. Duke hyrë, pranoni përpunimin AI.</span>
+        <!-- Session found -->
+        <v-alert v-if="info" type="success" variant="tonal" rounded="xl" density="compact" class="mb-4" icon="mdi-broadcast">
+          <div class="text-body-2 font-weight-bold">{{ info.title }}</div>
+          <div class="text-caption">
+            {{ statusLabel(info.status) }} · {{ info.currentParticipants }}/{{ info.maxParticipants }} studentë
+            <span v-if="info.accessMode === 'CLOSED'"> · 🔒 vetëm me llogari LMS</span>
+          </div>
         </v-alert>
 
         <!-- Kodi i sesionit — i madh dhe i qartë -->
@@ -30,13 +33,9 @@
             Kodi i Sesionit
           </span>
         </div>
-        <v-otp-input
-          v-if="false"
-          v-model="form.code"
-        />
         <v-text-field
-          v-model="form.code"
-          placeholder="p.sh. ML2024"
+          :model-value="form.code"
+          placeholder="p.sh. K7QX9P"
           prepend-inner-icon="mdi-key-variant"
           :rules="[r => !!r || 'Kodi është i detyrueshëm', r => r.length >= 4 || 'Kodi shumë i shkurtër']"
           variant="outlined"
@@ -45,7 +44,8 @@
           style="font-size:20px; letter-spacing:4px; font-weight:700"
           autofocus
           maxlength="8"
-          @input="form.code = form.code.toUpperCase()"
+          aria-label="Kodi i sesionit"
+          @update:model-value="onCodeInput"
         />
 
         <v-text-field
@@ -70,7 +70,13 @@
               rounded="xl"
               class="text-center pa-3 cursor-pointer"
               style="transition: all 0.2s"
+              role="radio"
+              tabindex="0"
+              :aria-checked="form.language === lang.value"
+              :aria-label="lang.label"
               @click="form.language = lang.value"
+              @keydown.enter.prevent="form.language = lang.value"
+              @keydown.space.prevent="form.language = lang.value"
             >
               <div style="font-size:28px">{{ lang.flag }}</div>
               <div class="text-caption font-weight-bold mt-1"
@@ -81,8 +87,28 @@
           </v-col>
         </v-row>
 
+        <v-switch v-model="form.audioEnabled" color="primary" density="compact" hide-details class="mb-1"
+          label="Dua edhe audio të përkthyer (zë i gjeneruar nga AI)" />
+
+        <!-- Consent notice (spec 11) -->
+        <v-sheet rounded="xl" border class="pa-3 mb-4">
+          <div class="d-flex ga-2 mb-1">
+            <v-icon color="info" size="18">mdi-robot-outline</v-icon>
+            <span class="text-caption">
+              Ky sesion përdor inteligjencë artificiale për të transkriptuar dhe përkthyer fjalët e mësuesit në kohë reale
+              dhe, nëse e aktivizoni, për të gjeneruar audio me zë sintetik. Teksti i përkthyer mund të ketë gabime.
+              <span v-if="info?.recordingEnabled"> Audio e mësuesit regjistrohet nga institucioni.</span>
+              Nuk regjistrohet zëri juaj.
+            </span>
+          </div>
+          <v-checkbox v-model="form.consent" color="primary" density="compact" hide-details
+            label="E kuptoj dhe pranoj përpunimin me AI" />
+        </v-sheet>
+
+        <v-alert v-if="errorText" type="error" variant="tonal" density="compact" rounded="xl" class="mb-3">{{ errorText }}</v-alert>
+
         <v-btn
-          color="primary" size="x-large" block :loading="joining"
+          color="primary" size="x-large" block :loading="joining" :disabled="!form.consent"
           prepend-icon="mdi-login" rounded="xl" class="mb-4" elevation="3"
           @click="submit"
         >
@@ -123,9 +149,9 @@
       <v-card rounded="xl">
         <v-card-text class="pa-8 text-center">
           <v-icon size="56" color="error" class="mb-4">mdi-alert-circle-outline</v-icon>
-          <h3 class="text-h6 font-weight-bold mb-2">Kod i gabuar</h3>
+          <h3 class="text-h6 font-weight-bold mb-2">Sesioni ka përfunduar</h3>
           <p class="text-body-2 text-medium-emphasis">
-            Nuk u gjet asnjë sesion aktiv me kodin <strong>{{ form.code }}</strong>. Kontrolloni kodin dhe provoni sërish.
+            Sesioni me kodin <strong>{{ form.code }}</strong> ka përfunduar ose ka skaduar, ose kodi është i gabuar. Kontrolloni kodin ose kërkoni mësuesin për një kod të ri.
           </p>
         </v-card-text>
         <v-card-actions class="px-6 pb-6">
@@ -140,10 +166,13 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useSessionStore } from '../../stores/session.js'
 import { useParticipantStore } from '../../stores/participant.js'
+import { LANGUAGE_META } from '../../stores/config.js'
+import { sessionApi } from '../../services/sessionApi.js'
+import { apiErrorMessage } from '../../services/api.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -153,32 +182,83 @@ const participantStore = useParticipantStore()
 const joining = ref(false)
 const errorDialog = ref(false)
 const fullDialog = ref(false)
-const form = ref({ code: '', name: '', language: 'SQ' })
+const errorText = ref('')
+const info = ref(null)
+const form = ref({ code: '', name: '', language: 'SQ', consent: false, audioEnabled: false })
 
-const languages = [
-  { value: 'SQ', flag: '🇦🇱', label: 'Shqip' },
-  { value: 'EN', flag: '🇬🇧', label: 'English' },
-  { value: 'IT', flag: '🇮🇹', label: 'Italiano' },
-]
+const STATUS_LABELS = { CREATED: 'Ende pa filluar', WAITING: 'Duke pritur mësuesin', ACTIVE: 'Live tani', PAUSED: 'Në pauzë', ENDED: 'Përfunduar', EXPIRED: 'Skaduar', FAILED: 'Gabim' }
+function statusLabel(s) { return STATUS_LABELS[s] ?? s }
 
-onMounted(() => {
-  if (route.params.code) form.value.code = String(route.params.code).toUpperCase()
+/** Languages offered by this session (source + targets); all three before the code is known. */
+const languages = computed(() => {
+  const codes = info.value ? [info.value.sourceLanguage, ...info.value.targetLanguages] : ['SQ', 'EN', 'IT']
+  return [...new Set(codes)].map(v => ({ value: v, flag: LANGUAGE_META[v]?.flag ?? '🌐', label: LANGUAGE_META[v]?.label ?? v }))
+})
+
+let lookupTimer = null
+function onCodeInput(v) {
+  form.value.code = (v ?? '').toUpperCase().replace(/\s/g, '')
+  info.value = null
+  clearTimeout(lookupTimer)
+  if (form.value.code.length >= 6) lookupTimer = setTimeout(lookup, 250)
+}
+
+async function lookup() {
+  try {
+    info.value = await sessionApi.joinInfoByCode(form.value.code)
+    if (!languages.value.find(l => l.value === form.value.language)) form.value.language = languages.value[0]?.value
+    errorText.value = ''
+  } catch {
+    info.value = null
+  }
+}
+
+onMounted(async () => {
+  // Rejoin after a page reload with the same participant/token instead of joining twice
+  if (route.params.code) {
+    form.value.code = String(route.params.code).toUpperCase()
+    await lookup()
+    const existing = info.value && participantStore.forSession(info.value.sessionId)
+    if (existing && !['ENDED', 'EXPIRED', 'FAILED'].includes(info.value.status)) {
+      router.replace(`/student/session/${info.value.sessionId}`)
+    }
+  }
 })
 
 async function submit() {
-  if (!form.value.code || form.value.code.length < 4) return
+  errorText.value = ''
+  if (!form.value.code || form.value.code.length < 4) { errorText.value = 'Shkruani kodin e sesionit.'; return }
+  if (!form.value.consent) { errorText.value = 'Duhet të pranoni njoftimin për AI.'; return }
   joining.value = true
-  await new Promise(r => setTimeout(r, 700))
-  const session = sessionStore.sessions.find(
-    s => s.joinCode === form.value.code && ['ACTIVE', 'PAUSED'].includes(s.status)
-  )
-  if (!session) { joining.value = false; errorDialog.value = true; return }
-  if (session.participantCount >= session.maxParticipants) {
-    joining.value = false; fullDialog.value = true; return
+  try {
+    const data = info.value?.joinCode === form.value.code ? info.value : await sessionApi.joinInfoByCode(form.value.code)
+    info.value = data
+    if (['ENDED', 'FAILED', 'EXPIRED'].includes(data.status)) { errorDialog.value = true; return }
+    if (data.currentParticipants >= data.maxParticipants) { fullDialog.value = true; return }
+    sessionStore.upsertLocal({
+      id: data.sessionId, title: data.title, courseId: data.courseId, joinCode: data.joinCode,
+      sourceLanguage: data.sourceLanguage, targetLanguages: data.targetLanguages, status: data.status,
+      accessMode: data.accessMode, maxParticipants: data.maxParticipants, participantCount: data.currentParticipants,
+      studentTranscriptDownloadEnabled: data.studentTranscriptDownloadEnabled,
+    })
+    const voices = data.voices?.[form.value.language] ?? []
+    await participantStore.joinSession(data.sessionId, {
+      name: form.value.name,
+      language: form.value.language,
+      audioEnabled: form.value.audioEnabled,
+      voiceCode: voices[0] ?? null,
+      consentAccepted: true,
+    })
+    sessionStorage.setItem('zana.joinInfo', JSON.stringify(data))
+    router.push(`/student/session/${data.sessionId}`)
+  } catch (e) {
+    const status = e?.response?.status
+    if (status === 404) errorDialog.value = true
+    else if (status === 409) fullDialog.value = true
+    else if (status === 401) errorText.value = 'Ky sesion është privat: hyni me llogarinë tuaj të LMS.'
+    else errorText.value = apiErrorMessage(e, 'Nuk u arrit të hyni në sesion.')
+  } finally {
+    joining.value = false
   }
-  participantStore.joinSession(session.id, form.value.name, form.value.language)
-  session.participantCount++
-  joining.value = false
-  router.push(`/student/session/${session.id}`)
 }
 </script>
