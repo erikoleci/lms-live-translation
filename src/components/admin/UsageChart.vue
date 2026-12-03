@@ -11,7 +11,7 @@
       </v-btn-toggle>
     </v-card-title>
     <v-card-text class="px-4 pb-4">
-      <v-sheet class="d-flex align-end gap-1 pa-2 rounded-lg" style="height:160px" color="grey-lighten-5"
+      <v-sheet class="d-flex align-end ga-1 pa-2 rounded-lg" style="height:160px" color="grey-lighten-5"
         role="img" :aria-label="`Grafik ditor: ${metricLabel}`">
         <div v-for="d in daily" :key="d.date" class="d-flex flex-column align-center flex-grow-1" style="height:100%; min-width:0">
           <v-tooltip :text="`${d.date}: ${d[metric]} ${metricLabel}`" location="top">

@@ -1,6 +1,6 @@
 <template>
   <v-container fluid class="pa-3 pa-sm-4 pa-md-6">
-    <div class="d-flex align-center flex-wrap gap-3 mb-4 mb-sm-6">
+    <div class="d-flex align-center flex-wrap ga-3 mb-4 mb-sm-6">
       <v-btn icon="mdi-arrow-left" variant="text" size="small" to="/admin" class="mr-1" aria-label="Kthehu" />
       <div class="flex-grow-1">
         <h1 class="text-h6 text-sm-h5 font-weight-bold">Konfigurimi i providerëve AI</h1>
@@ -36,7 +36,7 @@
       <v-card-text class="px-4 pb-4">
         <div v-for="type in TYPES" :key="type" class="mb-4">
           <p class="text-caption font-weight-bold text-uppercase text-medium-emphasis mb-2">{{ type }}</p>
-          <div class="d-flex align-center gap-2 flex-wrap">
+          <div class="d-flex align-center ga-2 flex-wrap">
             <template v-for="(p, i) in chain(type)" :key="p.id">
               <v-chip size="small" :color="typeColor(type)" variant="tonal" :prepend-icon="typeIcon(type)">
                 {{ p.displayName }}<span class="ml-1 text-disabled">P{{ p.priority }}</span>
@@ -73,7 +73,7 @@
             <v-col cols="12"><v-switch v-model="editing.enabled" color="success" label="Aktiv" hide-details /></v-col>
           </v-row>
         </v-card-text>
-        <v-card-actions class="px-6 pb-6 gap-2">
+        <v-card-actions class="px-6 pb-6 ga-2">
           <v-spacer />
           <v-btn variant="text" @click="dialog = false">Anulo</v-btn>
           <v-btn color="primary" variant="flat" rounded="lg" :loading="saving" @click="save">Ruaj</v-btn>

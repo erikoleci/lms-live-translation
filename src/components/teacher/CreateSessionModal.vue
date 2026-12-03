@@ -4,7 +4,7 @@
 
       <!-- Header -->
       <v-sheet color="primary" rounded="t-xl" class="px-6 py-5">
-        <div class="d-flex align-center gap-3">
+        <div class="d-flex align-center ga-3">
           <v-avatar color="white" size="40" rounded="lg">
             <v-icon color="primary" size="22">mdi-plus-circle</v-icon>
           </v-avatar>
@@ -159,7 +159,7 @@
       </v-card-text>
 
       <v-divider />
-      <v-card-actions class="px-6 py-4 gap-2">
+      <v-card-actions class="px-6 py-4 ga-2">
         <v-btn variant="text" rounded="lg" size="large" @click="model = false">Anulo</v-btn>
         <v-spacer />
         <v-btn color="primary" variant="flat" prepend-icon="mdi-play-circle"

@@ -5,10 +5,10 @@
     <template v-if="!isFullscreen">
 
       <!-- MOBILE TOP BAR -->
-      <v-app-bar color="primary" elevation="2" height="58" class="d-lg-none">
+      <v-app-bar v-if="!lgAndUp" color="primary" elevation="2" height="58">
         <v-app-bar-nav-icon color="white" @click="mobileDrawer = !mobileDrawer" />
         <v-app-bar-title>
-          <div class="d-flex align-center gap-2">
+          <div class="d-flex align-center ga-2">
             <v-avatar size="28" rounded="lg" style="background:rgba(255,255,255,0.15)">
               <v-img src="/zana.png" alt="ZANA" cover />
             </v-avatar>
@@ -30,7 +30,7 @@
         border="e"
       >
         <!-- Logo -->
-        <div class="pa-4 d-flex align-center gap-3" style="min-height:68px">
+        <div class="pa-4 d-flex align-center ga-3" style="min-height:68px">
           <v-avatar size="40" rounded="lg">
             <v-img src="/zana.png" alt="ZANA" cover />
           </v-avatar>
@@ -48,7 +48,7 @@
         <v-list nav density="comfortable" class="px-2 pt-3">
 
           <!-- TEACHER -->
-          <div class="d-flex align-center gap-1 px-2 mb-2 mt-1">
+          <div class="d-flex align-center ga-1 px-2 mb-2 mt-1">
             <v-icon size="13" color="primary">mdi-human-male-board</v-icon>
             <span class="text-caption font-weight-bold text-medium-emphasis" style="letter-spacing:0.8px">MËSUES</span>
           </div>
@@ -59,7 +59,7 @@
           <v-divider class="my-3" />
 
           <!-- STUDENT -->
-          <div class="d-flex align-center gap-1 px-2 mb-2">
+          <div class="d-flex align-center ga-1 px-2 mb-2">
             <v-icon size="13" color="teal">mdi-school</v-icon>
             <span class="text-caption font-weight-bold text-medium-emphasis" style="letter-spacing:0.8px">STUDENT</span>
           </div>
@@ -70,7 +70,7 @@
           <v-divider class="my-3" />
 
           <!-- ADMIN -->
-          <div class="d-flex align-center gap-1 px-2 mb-2">
+          <div class="d-flex align-center ga-1 px-2 mb-2">
             <v-icon size="13" color="deep-orange">mdi-shield-account</v-icon>
             <span class="text-caption font-weight-bold text-medium-emphasis" style="letter-spacing:0.8px">ADMIN</span>
           </div>
@@ -84,7 +84,7 @@
         <template #append>
           <v-divider />
           <div class="pa-3">
-            <v-sheet rounded="xl" color="primary" class="pa-3 d-flex align-center gap-2 cursor-pointer"
+            <v-sheet rounded="xl" color="primary" class="pa-3 d-flex align-center ga-2 cursor-pointer"
               role="button" tabindex="0" aria-label="Ndrysho përdoruesin"
               @click="identityDialog = true" @keydown.enter="identityDialog = true">
               <v-icon color="white" size="16">mdi-account-circle</v-icon>

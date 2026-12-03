@@ -51,6 +51,14 @@ public class ProviderRegistry {
     @Inject
     UsageService usage;
 
+    /** Circuit breaker: after 3 consecutive failures a provider is moved to the end of the chain for 60 s. */
+    private static final int BREAKER_THRESHOLD = 3;
+    private static final long BREAKER_COOLDOWN_MS = 60_000;
+
+    private record Health(int consecutiveFailures, long openUntil) {}
+
+    private final Map<String, Health> health = new java.util.concurrent.ConcurrentHashMap<>();
+
     // ---------- chains ----------
 
     public List<Candidate<TranslationProvider>> translationChain(UUID sessionId, String targetLanguage) {
@@ -131,9 +139,15 @@ public class ProviderRegistry {
         future.whenComplete((value, error) -> {
             long latency = System.currentTimeMillis() - started;
             if (error == null && value != null) {
+                health.remove(type + ":" + code);
                 usage.record(sessionId, code, type, units, true, latency);
                 result.complete(value);
             } else {
+                health.compute(type + ":" + code, (k, h) -> {
+                    int failures = h == null ? 1 : h.consecutiveFailures() + 1;
+                    long openUntil = failures >= BREAKER_THRESHOLD ? System.currentTimeMillis() + BREAKER_COOLDOWN_MS : 0;
+                    return new Health(failures, openUntil);
+                });
                 Throwable cause = error != null ? unwrap(error) : new IllegalStateException("empty result");
                 LOG.warnf("%s provider %s failed (%s) -> trying fallback", type, code, cause.toString());
                 usage.record(sessionId, code, type, units, false, latency);
@@ -171,7 +185,17 @@ public class ProviderRegistry {
             }
             out.add(new Candidate<>(bean.get(), s));
         }
-        return out;
+        // providers whose breaker is open go last: still a last resort, but no longer slow down every call
+        long now = System.currentTimeMillis();
+        List<Candidate<T>> healthy = new ArrayList<>();
+        List<Candidate<T>> cooling = new ArrayList<>();
+        for (Candidate<T> c : out) {
+            Health h = health.get(type + ":" + c.settings().providerCode());
+            if (h != null && h.openUntil() > now) cooling.add(c);
+            else healthy.add(c);
+        }
+        healthy.addAll(cooling);
+        return healthy;
     }
 
     private static <T> Optional<T> beanFor(Instance<T> beans, Function<T, String> codeFn, String code) {

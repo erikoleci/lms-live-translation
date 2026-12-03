@@ -19,10 +19,10 @@
     </v-card-item>
 
     <v-card-text class="pt-0">
-      <div class="d-flex flex-wrap gap-1 mb-3">
+      <div class="d-flex flex-wrap ga-1 mb-3">
         <LanguageBadge v-for="lang in provider.supportedLanguages" :key="lang" :lang="lang" />
       </div>
-      <div class="d-flex flex-wrap gap-1 mb-2">
+      <div class="d-flex flex-wrap ga-1 mb-2">
         <v-chip size="x-small" :color="provider.paid ? 'orange' : 'success'" variant="tonal">{{ provider.paid ? 'Me pagesë' : 'Falas' }}</v-chip>
         <v-chip v-if="!provider.implemented" size="x-small" color="grey" variant="tonal">Pa adapter</v-chip>
         <v-chip v-if="provider.credentialsRef" size="x-small" :color="provider.credentialsConfigured ? 'success' : 'error'" variant="tonal"

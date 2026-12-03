@@ -2,7 +2,7 @@
   <v-card rounded="xl" :elevation="isActive ? 4 : 1" :border="isActive ? 'success md' : true" class="h-100">
 
     <!-- Status banner for active -->
-    <div v-if="isActive" class="d-flex align-center gap-2 px-4 py-2"
+    <div v-if="isActive" class="d-flex align-center ga-2 px-4 py-2"
       style="background: linear-gradient(90deg, #e8f5e9, #f1f8e9)">
       <v-badge dot color="success" inline />
       <span class="text-caption font-weight-bold text-success">LIVE TANI</span>
@@ -25,14 +25,14 @@
 
     <v-card-text class="pt-1 pb-2">
       <!-- Languages -->
-      <div class="d-flex align-center gap-1 flex-wrap mb-3">
+      <div class="d-flex align-center ga-1 flex-wrap mb-3">
         <LanguageBadge :lang="session.sourceLanguage" />
         <v-icon size="14" color="grey">mdi-arrow-right</v-icon>
         <LanguageBadge v-for="lang in session.targetLanguages" :key="lang" :lang="lang" />
       </div>
 
       <!-- Info chips -->
-      <div class="d-flex flex-wrap gap-2">
+      <div class="d-flex flex-wrap ga-2">
         <v-chip size="small" variant="tonal" color="primary" prepend-icon="mdi-key-variant"
           style="letter-spacing:2px; font-weight:700">{{ session.joinCode }}</v-chip>
         <v-chip size="small" variant="tonal"
@@ -46,7 +46,7 @@
     </v-card-text>
 
     <v-divider />
-    <v-card-actions class="px-4 py-3 gap-2">
+    <v-card-actions class="px-4 py-3 ga-2">
       <v-btn v-if="['ACTIVE','PAUSED'].includes(session.status)"
         color="primary" variant="flat" prepend-icon="mdi-open-in-app" rounded="xl"
         :to="`/teacher/session/${session.id}`">Hap</v-btn>

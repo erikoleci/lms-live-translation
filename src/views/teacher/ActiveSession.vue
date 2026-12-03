@@ -11,7 +11,7 @@
       </v-avatar>
 
       <v-app-bar-title>
-        <div class="d-flex align-center gap-2">
+        <div class="d-flex align-center ga-2">
           <span class="text-body-1 font-weight-bold text-truncate">{{ session.title }}</span>
           <StatusChip :status="session.status" />
         </div>
@@ -19,8 +19,8 @@
       </v-app-bar-title>
 
       <template #append>
-        <div class="d-flex align-center gap-1 pr-1">
-          <span class="text-caption d-none d-sm-flex align-center gap-1 mr-1">
+        <div class="d-flex align-center ga-1 pr-1">
+          <span class="text-caption d-none d-sm-flex align-center ga-1 mr-1">
             <v-icon size="14" color="primary">mdi-account-group</v-icon>
             <strong>{{ session.participantCount }}</strong>
             <span class="text-disabled">/ {{ session.maxParticipants }}</span>
@@ -63,7 +63,7 @@
                 v-bind="menuProps"
               >
                 <v-icon size="16" :start="!smAndDown">mdi-download</v-icon>
-                <span class="d-none d-sm-inline">Save</span>
+                <span class="d-none d-sm-inline">Eksporto</span>
                 <v-icon size="14" end>mdi-chevron-down</v-icon>
               </v-btn>
             </template>
@@ -91,7 +91,7 @@
       width="272"
       border="e"
     >
-      <v-container class="pa-3 d-flex flex-column gap-3">
+      <v-container class="pa-3 d-flex flex-column ga-3">
 
         <!-- MIC -->
         <v-card rounded="xl" border flat>
@@ -121,7 +121,7 @@
             <p class="text-caption text-center mb-2" :class="micStatusTextClass">{{ micStatusLabel }}</p>
 
             <!-- Level bar -->
-            <v-sheet color="grey-lighten-4" rounded="lg" class="pa-2 d-flex align-center gap-2 mb-3">
+            <v-sheet color="grey-lighten-4" rounded="lg" class="pa-2 d-flex align-center ga-2 mb-3">
               <v-icon size="16" :color="sessionStore.micActive ? 'success' : 'grey'">mdi-microphone</v-icon>
               <v-progress-linear
                 :model-value="sessionStore.micActive && !sessionStore.isMuted ? sessionStore.audioLevel : 0"
@@ -132,7 +132,7 @@
             </v-sheet>
 
             <!-- Mic buttons -->
-            <div class="d-flex gap-2">
+            <div class="d-flex ga-2">
               <v-btn
                 v-if="!sessionStore.micActive"
                 color="success" variant="flat" size="large"
@@ -153,7 +153,7 @@
                 <v-btn color="error" variant="tonal" size="large" icon="mdi-microphone-off" aria-label="Mbyll mikrofonin" @click="stopMic" />
               </template>
             </div>
-            <div class="d-flex flex-wrap gap-1 mt-2">
+            <div class="d-flex flex-wrap ga-1 mt-2">
               <v-chip size="x-small" variant="tonal" :color="sttMode === 'server' ? 'primary' : 'teal'" prepend-icon="mdi-text-recognition">
                 STT: {{ sttMode === 'server' ? 'server' : 'shfletues (falas)' }}
               </v-chip>
@@ -210,7 +210,7 @@
               </v-list-item>
               <v-list-item class="px-0">
                 <template #prepend><span class="text-caption text-medium-emphasis mr-2" style="min-width:56px">Përkthime</span></template>
-                <div class="d-flex gap-1 flex-wrap">
+                <div class="d-flex ga-1 flex-wrap">
                   <LanguageBadge v-for="l in session.targetLanguages" :key="l" :lang="l" />
                 </div>
               </v-list-item>
@@ -239,7 +239,7 @@
         class="pa-3 pa-sm-4 flex-shrink-0"
         style="min-height:80px"
       >
-        <div class="d-flex align-center gap-2 mb-1">
+        <div class="d-flex align-center ga-2 mb-1">
           <v-badge
             :color="isLive ? 'success' : 'grey'"
             dot inline
@@ -276,7 +276,7 @@
       </v-toolbar>
 
       <!-- Transcript list -->
-      <v-sheet class="flex-grow-1 overflow-y-auto pa-4 d-flex flex-column gap-4">
+      <v-sheet class="flex-grow-1 overflow-y-auto pa-4 d-flex flex-column ga-4">
         <div v-if="!segments.length" class="d-flex flex-column align-center justify-center flex-grow-1 opacity-60 py-16">
           <v-icon size="48" color="grey-lighten-2">mdi-text-recognition</v-icon>
           <p class="text-body-2 text-disabled mt-2">Transkripti do të shfaqet këtu sapo të nisë sesioni…</p>
@@ -289,15 +289,15 @@
           :style="`border-left: 3px solid ${seg.isFinal ? '#1565C0' : '#ff9800'}`"
           border
         >
-          <div class="d-flex align-center gap-2 mb-1">
+          <div class="d-flex align-center ga-2 mb-1">
             <v-icon size="12" :color="seg.isFinal ? 'success' : 'warning'">{{ seg.isFinal ? 'mdi-check-circle' : 'mdi-loading mdi-spin' }}</v-icon>
-            <span class="text-caption text-disabled">#{{ seg.sequenceNo }}</span>
+            <span class="text-caption text-disabled mr-1">#{{ seg.sequenceNo }}</span>
             <span class="text-caption text-disabled">{{ formatTime(seg.startOffsetMs) }}</span>
             <v-chip v-if="seg.confidence" size="x-small" variant="text">{{ Math.round((seg.confidence ?? 0) * 100) }}%</v-chip>
           </div>
           <p class="text-body-2 font-weight-medium ma-0">{{ seg.originalText }}</p>
-          <div v-if="seg.translations?.length" class="d-flex flex-column gap-1 mt-2">
-            <div v-for="tr in seg.translations" :key="tr.id" class="d-flex align-center gap-2">
+          <div v-if="seg.translations?.length" class="d-flex flex-column ga-1 mt-2">
+            <div v-for="tr in seg.translations" :key="tr.id" class="d-flex align-center ga-2">
               <LanguageBadge :lang="tr.targetLanguage" />
               <span class="text-caption text-medium-emphasis font-italic">{{ tr.translatedText }}</span>
             </div>
@@ -306,7 +306,7 @@
       </v-sheet>
 
       <!-- Provider warnings (translation/TTS fallback exhausted) -->
-      <div v-if="warnings.length" class="pa-2 d-flex flex-column gap-1" style="border-top:1px solid rgba(0,0,0,.08)">
+      <div v-if="warnings.length" class="pa-2 d-flex flex-column ga-1" style="border-top:1px solid rgba(0,0,0,.08)">
         <v-alert v-for="w in warnings" :key="w.key" type="warning" variant="tonal" density="compact" rounded="lg" closable class="text-caption"
           @click:close="dismissWarning(w.key)">{{ w.text }}</v-alert>
       </div>
@@ -329,7 +329,7 @@
         <v-btn icon="mdi-close" size="x-small" variant="text" @click.stop="qrFloat = false" class="mr-1" />
       </v-toolbar>
 
-      <v-card-text v-if="!qrMinimized" class="d-flex flex-column align-center pa-4 gap-3">
+      <v-card-text v-if="!qrMinimized" class="d-flex flex-column align-center pa-4 ga-3">
         <v-sheet ref="qrSheetRef" rounded="lg" border class="pa-2 bg-white">
           <qrcode-vue :value="joinUrl" :size="180" level="H" :margin="2" />
         </v-sheet>
@@ -337,7 +337,7 @@
         <v-chip color="primary" variant="flat" size="large" class="font-weight-bold" style="letter-spacing:4px;font-size:16px">
           {{ session.joinCode }}
         </v-chip>
-        <div class="d-flex gap-2">
+        <div class="d-flex ga-2">
           <v-btn size="small" variant="tonal" color="primary" prepend-icon="mdi-content-copy" @click.stop="copyLink">Kopjo</v-btn>
           <v-btn size="small" variant="tonal" color="secondary" prepend-icon="mdi-download" @click.stop="downloadQr">Ruaj</v-btn>
         </div>

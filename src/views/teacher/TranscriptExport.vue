@@ -1,12 +1,12 @@
 <template>
   <v-container class="pa-3 pa-sm-4 pa-md-6" max-width="900">
-    <div class="d-flex align-center flex-wrap gap-3 mb-4 mb-sm-6">
+    <div class="d-flex align-center flex-wrap ga-3 mb-4 mb-sm-6">
       <v-btn icon="mdi-arrow-left" variant="text" size="small" to="/teacher" class="mr-1" />
       <div class="flex-grow-1">
         <h1 class="text-h6 font-weight-bold">Transkripti i sesionit</h1>
         <p v-if="session" class="text-body-2 text-medium-emphasis">{{ session.title }}</p>
       </div>
-      <div class="d-flex gap-2 flex-wrap d-print-none">
+      <div class="d-flex ga-2 flex-wrap d-print-none">
         <v-btn variant="tonal" prepend-icon="mdi-download" rounded="lg" size="small" @click="exportAs('txt')">.txt</v-btn>
         <v-btn variant="tonal" prepend-icon="mdi-subtitles-outline" rounded="lg" size="small" @click="exportAs('srt')">.srt</v-btn>
         <v-btn variant="tonal" prepend-icon="mdi-closed-caption-outline" rounded="lg" size="small" @click="exportAs('vtt')">.vtt</v-btn>
@@ -40,13 +40,13 @@
         <v-tab value="all"><v-icon start>mdi-view-list</v-icon> Të gjitha</v-tab>
       </v-tabs>
 
-      <div class="d-flex flex-column gap-1">
+      <div class="d-flex flex-column ga-1">
         <v-sheet
           v-for="seg in finalSegments" :key="seg.id"
           rounded="lg" border
           class="pa-3 pa-sm-4"
         >
-          <div class="d-flex align-center gap-2 mb-1">
+          <div class="d-flex align-center ga-2 mb-1">
             <span class="text-caption text-disabled font-weight-medium" style="font-family:'Courier New',monospace">{{ formatOffset(seg.startOffsetMs) }}</span>
             <v-chip v-if="seg.confidence" size="x-small" variant="text">{{ Math.round((seg.confidence ?? 0) * 100) }}%</v-chip>
           </div>
@@ -55,7 +55,7 @@
           </template>
           <template v-if="activeTab !== 'original'">
             <div v-for="tr in filteredTranslations(seg)" :key="tr.id">
-              <div class="d-flex align-center gap-1 mb-1"><LanguageBadge :lang="tr.targetLanguage" /></div>
+              <div class="d-flex align-center ga-1 mb-1"><LanguageBadge :lang="tr.targetLanguage" /></div>
               <p class="text-body-2 text-medium-emphasis font-italic ma-0 mb-2" style="font-size:14px">{{ tr.translatedText }}</p>
             </div>
           </template>
@@ -97,7 +97,7 @@ onMounted(async () => {
   try {
     await sessionStore.fetchSession(sessionId)
     await sessionStore.fetchTranscript(sessionId)
-    recording.value = await sessionApi.recordingMeta(sessionId).catch(() => null)
+    if (session.value?.recordingEnabled) recording.value = await sessionApi.recordingMeta(sessionId).catch(() => null)
   } catch (e) {
     loadError.value = apiErrorMessage(e)
   }

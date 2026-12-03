@@ -1,6 +1,6 @@
 <template>
   <v-container fluid class="pa-3 pa-sm-4 pa-md-6">
-    <div class="d-flex align-center flex-wrap gap-3 mb-4 mb-sm-6">
+    <div class="d-flex align-center flex-wrap ga-3 mb-4 mb-sm-6">
       <v-btn icon="mdi-arrow-left" variant="text" size="small" to="/admin" aria-label="Kthehu" />
       <div class="flex-grow-1">
         <h1 class="text-h6 text-sm-h5 font-weight-bold">Statistikat e përdorimit</h1>
@@ -58,7 +58,7 @@
             <v-icon start color="primary">mdi-translate</v-icon>Gjuhët e studentëve
           </v-card-title>
           <v-card-text>
-            <div v-for="(count, lang) in usage?.participantsByLanguage ?? {}" :key="lang" class="d-flex align-center gap-2 mb-2">
+            <div v-for="(count, lang) in usage?.participantsByLanguage ?? {}" :key="lang" class="d-flex align-center ga-2 mb-2">
               <LanguageBadge :lang="lang" />
               <v-progress-linear :model-value="(count / maxLang) * 100" color="primary" height="8" rounded class="flex-grow-1" />
               <span class="text-caption font-weight-bold" style="min-width:28px">{{ count }}</span>

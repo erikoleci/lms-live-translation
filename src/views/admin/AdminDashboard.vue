@@ -1,7 +1,7 @@
 <template>
   <v-container fluid class="pa-3 pa-sm-4 pa-md-6">
 
-    <div class="d-flex align-center flex-wrap gap-3 mb-4 mb-sm-6">
+    <div class="d-flex align-center flex-wrap ga-3 mb-4 mb-sm-6">
       <div class="flex-grow-1">
         <h1 class="text-h6 text-sm-h5 font-weight-bold">Paneli i Administratorit</h1>
         <p class="text-body-2 text-medium-emphasis">Përmbledhje e sistemit — 30 ditët e fundit</p>
@@ -78,7 +78,7 @@
                 </template>
                 <v-list-item-title class="text-body-2">{{ p.displayName }}</v-list-item-title>
                 <template #append>
-                  <div class="d-flex align-center gap-1">
+                  <div class="d-flex align-center ga-1">
                     <v-chip size="x-small" :color="typeColor(p.providerType)" variant="tonal">{{ p.providerType }}</v-chip>
                     <span class="text-caption text-disabled">P{{ p.priority }}</span>
                   </div>
@@ -110,7 +110,7 @@
                 <v-list-item-title class="text-body-2 font-weight-bold">{{ lang.name }}</v-list-item-title>
                 <v-list-item-subtitle class="text-caption">{{ lang.code }}</v-list-item-subtitle>
                 <template #append>
-                  <div class="d-flex gap-1">
+                  <div class="d-flex ga-1">
                     <v-chip size="x-small" :color="lang.source ? 'success' : 'grey'" variant="tonal">Burim</v-chip>
                     <v-chip size="x-small" :color="lang.target ? 'purple' : 'grey'" variant="tonal">Përkthim</v-chip>
                     <v-chip size="x-small" color="teal" variant="tonal">{{ lang.voices }} zëra</v-chip>

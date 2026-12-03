@@ -1,6 +1,6 @@
 <template>
   <div class="session-controls">
-    <div class="d-flex flex-column gap-2">
+    <div class="d-flex flex-column ga-2">
       <template v-if="status === 'WAITING' || status === 'CREATED'">
         <v-alert type="info" variant="tonal" rounded="lg" density="compact" icon="mdi-qrcode">
           Studentët mund të hyjnë me QR. Shtypni “Fillo” kur të jeni gati.
@@ -8,7 +8,7 @@
         <v-btn color="success" variant="flat" prepend-icon="mdi-play" :loading="loading" @click="emit('start')">Fillo sesionin</v-btn>
       </template>
 
-      <div v-if="status === 'ACTIVE' || status === 'PAUSED'" class="d-flex gap-2">
+      <div v-if="status === 'ACTIVE' || status === 'PAUSED'" class="d-flex ga-2">
         <v-btn
           v-if="status === 'ACTIVE'"
           color="warning" variant="flat" class="flex-grow-1"
@@ -41,7 +41,7 @@
         <v-card-text class="px-6">
           Sesioni do të mbyllet për të <strong>{{ participantCount ?? 0 }}</strong> studentët e lidhur dhe transkripti do të finalizohet.
         </v-card-text>
-        <v-card-actions class="px-6 pb-6 gap-2">
+        <v-card-actions class="px-6 pb-6 ga-2">
           <v-spacer />
           <v-btn variant="text" @click="confirmEnd = false">Anulo</v-btn>
           <v-btn color="error" variant="flat" @click="() => { confirmEnd = false; emit('end') }">Përfundo</v-btn>

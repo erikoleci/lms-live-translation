@@ -1,5 +1,5 @@
 <template>
-  <div class="pa-4 d-flex flex-column gap-4">
+  <div class="pa-4 d-flex flex-column ga-4">
 
     <!-- Language -->
     <v-card rounded="xl" elevation="0" border>
@@ -31,7 +31,7 @@
           track-color="grey-lighten-2" thumb-label
           @update:model-value="emit('update:captionFontSize', $event)"
         />
-        <div class="d-flex gap-2 flex-wrap">
+        <div class="d-flex ga-2 flex-wrap">
           <v-btn
             v-for="size in [14, 18, 24, 32]" :key="size"
             size="small" rounded="lg"
@@ -63,14 +63,14 @@
           color="orange-lighten-5"
           border="orange-lighten-3"
           rounded="lg"
-          class="d-flex align-center gap-2 pa-2 mb-4"
+          class="d-flex align-center ga-2 pa-2 mb-4"
         >
           <v-icon size="14" color="orange">mdi-robot</v-icon>
           <span class="text-caption text-medium-emphasis">Audio gjenerohet nga AI — nuk është zëri i një personi real.</span>
         </v-sheet>
 
         <p class="text-caption text-medium-emphasis font-weight-bold text-uppercase mb-2">Zgjidh zërin</p>
-        <div class="d-flex flex-wrap gap-2">
+        <div class="d-flex flex-wrap ga-2">
           <v-btn
             v-for="voice in availableVoices" :key="voice.code"
             size="small" rounded="lg"
@@ -86,7 +86,7 @@
 
     <!-- Session info -->
     <v-card rounded="xl" elevation="0" border>
-      <v-card-text class="px-4 py-3 d-flex align-center gap-2">
+      <v-card-text class="px-4 py-3 d-flex align-center ga-2">
         <v-icon size="16" color="primary">mdi-account-group</v-icon>
         <span class="text-caption">{{ participantCount }} studentë të lidhur</span>
       </v-card-text>

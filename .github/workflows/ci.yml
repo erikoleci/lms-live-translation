@@ -36,6 +36,7 @@ jobs:
           DB_URL: jdbc:postgresql://localhost:5432/zana_live
           DB_USER: zana
           DB_PASSWORD: zana
+          ZANA_LIVE_PROVIDER_TESTS: "true"
       - name: Report build errors
         if: failure()
         run: |

@@ -2,7 +2,7 @@
   <v-container fluid class="pa-4 pa-sm-6">
 
     <!-- Header -->
-    <div class="d-flex align-center flex-wrap gap-3 mb-6">
+    <div class="d-flex align-center flex-wrap ga-3 mb-6">
       <v-avatar size="48" rounded="xl" class="mr-1">
         <v-img src="/zana.png" alt="ZANA" cover />
       </v-avatar>
@@ -34,7 +34,7 @@
 
     <!-- Ready to launch -->
     <template v-if="pendingSessions.length">
-      <div class="d-flex align-center gap-2 mb-3">
+      <div class="d-flex align-center ga-2 mb-3">
         <v-avatar color="blue" size="10" class="opacity-70" />
         <span class="text-body-1 font-weight-bold">Gati për Nisje</span>
         <v-chip size="small" color="blue" variant="tonal">{{ pendingSessions.length }}</v-chip>
@@ -48,7 +48,7 @@
 
     <!-- Active -->
     <template v-if="activeSessions.length">
-      <div class="d-flex align-center gap-2 mb-3">
+      <div class="d-flex align-center ga-2 mb-3">
         <v-avatar color="success" size="10" />
         <span class="text-body-1 font-weight-bold">Aktive Tani</span>
         <v-chip size="small" color="success" variant="tonal">{{ activeSessions.length }}</v-chip>
@@ -62,7 +62,7 @@
 
     <!-- Past -->
     <template v-if="endedSessions.length">
-      <div class="d-flex align-center gap-2 mb-3">
+      <div class="d-flex align-center ga-2 mb-3">
         <span class="text-body-1 font-weight-bold">Sesiont e Kaluara</span>
         <v-chip size="small" variant="tonal">{{ endedSessions.length }}</v-chip>
       </div>

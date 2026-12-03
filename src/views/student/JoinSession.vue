@@ -92,7 +92,7 @@
 
         <!-- Consent notice (spec 11) -->
         <v-sheet rounded="xl" border class="pa-3 mb-4">
-          <div class="d-flex gap-2 mb-1">
+          <div class="d-flex ga-2 mb-1">
             <v-icon color="info" size="18">mdi-robot-outline</v-icon>
             <span class="text-caption">
               Ky sesion përdor inteligjencë artificiale për të transkriptuar dhe përkthyer fjalët e mësuesit në kohë reale

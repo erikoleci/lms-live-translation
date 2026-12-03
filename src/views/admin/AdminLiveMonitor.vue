@@ -1,6 +1,6 @@
 <template>
   <v-container fluid class="pa-3 pa-sm-4 pa-md-6">
-    <div class="d-flex align-center flex-wrap gap-3 mb-4">
+    <div class="d-flex align-center flex-wrap ga-3 mb-4">
       <v-btn icon="mdi-arrow-left" variant="text" size="small" to="/admin" aria-label="Kthehu" />
       <div class="flex-grow-1">
         <h1 class="text-h6 font-weight-bold">Monitorimi live</h1>

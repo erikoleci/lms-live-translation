@@ -3,13 +3,13 @@
 
     <!-- APP BAR -->
     <v-app-bar flat border="b" height="60" density="compact" color="surface">
-      <div class="d-flex align-center gap-2 ml-3 overflow-hidden">
+      <div class="d-flex align-center ga-2 ml-3 overflow-hidden">
         <v-avatar size="32" rounded="lg">
           <v-img src="/zana.png" alt="ZANA" cover />
         </v-avatar>
         <div class="overflow-hidden">
           <div class="text-body-2 font-weight-bold text-truncate">{{ session?.title ?? 'Sesion Live' }}</div>
-          <div class="d-flex align-center gap-1">
+          <div class="d-flex align-center ga-1">
             <StatusChip v-if="session" :status="session.status" />
             <ConnectionStatus :status="live.status.value" />
           </div>
@@ -17,8 +17,8 @@
       </div>
 
       <template #append>
-        <div class="d-flex align-center gap-1 pr-2">
-          <div class="d-flex gap-1" role="radiogroup" aria-label="Gjuha e caption-eve">
+        <div class="d-flex align-center ga-1 pr-2">
+          <div class="d-flex ga-1" role="radiogroup" aria-label="Gjuha e caption-eve">
             <v-btn
               v-for="lang in languages" :key="lang"
               :color="selectedLanguage === lang ? 'primary' : 'default'"
@@ -75,20 +75,20 @@
       <v-sheet :color="uiStore.darkMode ? '#121212' : '#F5F5F5'" class="d-flex flex-column" style="height:100%; position:relative">
 
         <!-- AI voice disclosure (spec 4.5 / 11) -->
-        <v-alert v-if="audioEnabled" type="info" variant="tonal" density="compact" rounded="0" icon="mdi-robot"
-          class="flex-shrink-0 text-caption">
-          Po dëgjoni audio të gjeneruar nga AI ({{ voiceLabel(selectedVoice) }}) — nuk është zëri i mësuesit.
-          <template #append>
-            <v-btn size="x-small" variant="text" :icon="tts.paused.value ? 'mdi-play' : 'mdi-pause'"
-              :aria-label="tts.paused.value ? 'Luaj audion' : 'Ndalo audion'"
-              @click="tts.paused.value ? tts.play() : tts.pause()" />
-          </template>
-        </v-alert>
+        <v-sheet v-if="audioEnabled" color="blue-lighten-5" class="d-flex align-center ga-2 px-4 py-1 flex-shrink-0" role="note">
+          <v-icon size="18" color="primary">mdi-robot</v-icon>
+          <span class="text-caption text-primary flex-grow-1">
+            Po dëgjoni audio të gjeneruar nga AI ({{ voiceLabel(selectedVoice) }}) — nuk është zëri i mësuesit.
+          </span>
+          <v-btn size="x-small" variant="text" color="primary" :icon="tts.paused.value ? 'mdi-play' : 'mdi-pause'"
+            :aria-label="tts.paused.value ? 'Luaj audion' : 'Ndalo audion'"
+            @click="tts.paused.value ? tts.play() : tts.pause()" />
+        </v-sheet>
         <v-alert v-if="notice" type="warning" variant="tonal" density="compact" rounded="0" closable class="flex-shrink-0 text-caption"
           @click:close="notice = ''">{{ notice }}</v-alert>
 
         <!-- Ended -->
-        <div v-if="ended" class="d-flex flex-column align-center justify-center flex-grow-1 gap-3 pa-6 text-center">
+        <div v-if="ended" class="d-flex flex-column align-center justify-center flex-grow-1 ga-3 pa-6 text-center">
           <v-icon size="56" color="grey">mdi-check-circle-outline</v-icon>
           <p class="text-h6 font-weight-bold">Sesioni përfundoi</p>
           <p class="text-body-2 text-medium-emphasis">Faleminderit që ndoqët mësimin.</p>
@@ -97,14 +97,14 @@
         </div>
 
         <!-- Unauthorized (token expired / removed) -->
-        <div v-else-if="live.status.value === 'UNAUTHORIZED'" class="d-flex flex-column align-center justify-center flex-grow-1 gap-3 pa-6 text-center">
+        <div v-else-if="live.status.value === 'UNAUTHORIZED'" class="d-flex flex-column align-center justify-center flex-grow-1 ga-3 pa-6 text-center">
           <v-icon size="56" color="error">mdi-lock-alert</v-icon>
           <p class="text-body-1 font-weight-bold">Leja juaj për këtë sesion ka skaduar.</p>
           <v-btn color="primary" rounded="xl" @click="rejoin">Hyr përsëri</v-btn>
         </div>
 
         <!-- Waiting -->
-        <div v-else-if="!segments.length" class="d-flex flex-column align-center justify-center flex-grow-1 gap-4">
+        <div v-else-if="!segments.length" class="d-flex flex-column align-center justify-center flex-grow-1 ga-4">
           <v-progress-circular indeterminate color="primary" size="56" width="4" />
           <div class="text-center">
             <p class="text-body-1 font-weight-bold mb-1">
@@ -121,7 +121,7 @@
         <div v-else class="flex-grow-1 overflow-hidden d-flex flex-column justify-end pa-4 pa-sm-6 pa-md-8"
           aria-live="polite" aria-relevant="additions text" role="log" aria-label="Caption-et live">
           <div v-for="seg in visibleSegments" :key="seg.id" class="mb-3">
-            <div v-if="!seg.isFinal" class="d-flex align-center gap-1 mb-1" aria-hidden="true">
+            <div v-if="!seg.isFinal" class="d-flex align-center ga-1 mb-1" aria-hidden="true">
               <v-progress-circular indeterminate size="10" width="2" color="orange" />
               <span class="text-caption text-orange">Duke transkriptuar…</span>
             </div>
@@ -138,7 +138,7 @@
                 <span v-if="isPendingTranslation(seg)" class="text-medium-emphasis" title="Përkthimi po vjen">…</span>
               </p>
               <div v-if="showOriginal && captionMode === 'translated' && selectedLanguage !== seg.sourceLanguage"
-                class="d-flex align-center gap-1 mt-2 pt-2" style="border-top: 1px solid rgba(0,0,0,0.08)">
+                class="d-flex align-center ga-1 mt-2 pt-2" style="border-top: 1px solid rgba(0,0,0,0.08)">
                 <v-icon size="12" color="grey">mdi-translate</v-icon>
                 <span class="text-caption text-medium-emphasis font-italic" :lang="seg.sourceLanguage?.toLowerCase()">{{ seg.originalText }}</span>
               </div>
@@ -147,7 +147,7 @@
         </div>
 
         <!-- Footer -->
-        <div class="d-flex align-center gap-2 px-4 py-2 flex-shrink-0 flex-wrap" style="border-top: 1px solid rgba(0,0,0,0.08)">
+        <div class="d-flex align-center ga-2 px-4 py-2 flex-shrink-0 flex-wrap" style="border-top: 1px solid rgba(0,0,0,0.08)">
           <v-chip :color="LANGUAGE_META[selectedLanguage]?.color" size="small" variant="tonal">
             <span style="font-size:14px" class="mr-1">{{ LANGUAGE_META[selectedLanguage]?.flag }}</span>
             {{ LANGUAGE_META[selectedLanguage]?.label }}
@@ -178,7 +178,7 @@
             <v-btn value="translated" size="small">Të përkthyera</v-btn>
             <v-btn value="original" size="small">Origjinale</v-btn>
           </v-btn-toggle>
-          <div class="d-flex gap-2 mb-3">
+          <div class="d-flex ga-2 mb-3">
             <v-btn variant="tonal" size="small" prepend-icon="mdi-contrast-circle" @click="uiStore.toggleHighContrast()">Kontrast</v-btn>
           </div>
           <v-btn v-if="canDownload" block variant="tonal" prepend-icon="mdi-download" rounded="lg" @click="downloadTranscript">Shkarko transkriptin</v-btn>
