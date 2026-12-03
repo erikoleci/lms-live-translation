@@ -24,6 +24,12 @@ public class TtsChunk extends PanacheEntityBase {
     @Column(name = "file_path")
     public String filePath;
 
+    @Column(name = "mime_type")
+    public String mimeType;
+
+    @Column(name = "size_bytes")
+    public Long sizeBytes;
+
     @Column(name = "duration_ms")
     public Long durationMs;
 

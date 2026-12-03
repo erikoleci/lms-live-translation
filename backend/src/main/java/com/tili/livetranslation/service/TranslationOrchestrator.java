@@ -1,34 +1,41 @@
 package com.tili.livetranslation.service;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
+import com.tili.livetranslation.domain.ProviderType;
 import com.tili.livetranslation.domain.TranscriptSegment;
 import com.tili.livetranslation.domain.TranslationSegment;
 import com.tili.livetranslation.provider.ProviderRegistry;
-import com.tili.livetranslation.provider.TranslationProvider;
+import com.tili.livetranslation.service.TranscriptService.SegmentSnapshot;
 import com.tili.livetranslation.websocket.event.EventType;
 import com.tili.livetranslation.websocket.event.WsEvent;
-import io.quarkus.cache.CacheResult;
+import io.quarkus.narayana.jta.QuarkusTransaction;
+import jakarta.annotation.PreDestroy;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import jakarta.transaction.Transactional;
+import org.jboss.logging.Logger;
 
+import java.time.Duration;
+import java.util.HashMap;
 import java.util.Map;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
+import java.util.Objects;
+import java.util.UUID;
+import java.util.concurrent.*;
 
 /**
- * Implements spec section 9 "Translation handling":
- * - partial text: translate with debounce
- * - final text: always translate again
- * - cache identical source text + language pair to reduce cost
- * - support provider fallback (primary translation fails -> fallback translation)
+ * Spec 4.4 + 9 "Translation handling":
+ * <ul>
+ *   <li>partial text: translate with debounce, never after the final for the same segment (no flicker),</li>
+ *   <li>final text: always translate again and persist (re-translation when STT final differs from partial),</li>
+ *   <li>identical source text + language pair is cached to reduce cost,</li>
+ *   <li>provider fallback through {@link ProviderRegistry} (primary fails -> fallback).</li>
+ * </ul>
  */
 @ApplicationScoped
 public class TranslationOrchestrator {
 
-    private static final long PARTIAL_DEBOUNCE_MS = 250;
+    private static final Logger LOG = Logger.getLogger(TranslationOrchestrator.class);
+    private static final long PARTIAL_DEBOUNCE_MS = 400;
 
     @Inject
     ProviderRegistry providerRegistry;
@@ -39,73 +46,117 @@ public class TranslationOrchestrator {
     @Inject
     TtsOrchestrator ttsOrchestrator;
 
-    private final ScheduledExecutorService debounceExecutor = Executors.newScheduledThreadPool(2);
-    private final Map<String, java.util.concurrent.ScheduledFuture<?>> pendingPartials = new ConcurrentHashMap<>();
+    private final ScheduledExecutorService debounceExecutor = Executors.newScheduledThreadPool(2, r -> {
+        Thread t = new Thread(r, "translation-debounce");
+        t.setDaemon(true);
+        return t;
+    });
+    private final Map<String, ScheduledFuture<?>> pendingPartials = new ConcurrentHashMap<>();
+    /** latest partial text requested per segment+language, used to drop stale responses */
+    private final Map<String, String> latestPartialText = new ConcurrentHashMap<>();
 
-    public void translateSegment(TranscriptSegment segment, String targetLang, boolean isFinal) {
-        String debounceKey = segment.sessionId + ":" + targetLang;
+    private final Cache<String, String> translationCache = Caffeine.newBuilder()
+            .maximumSize(5_000).expireAfterWrite(Duration.ofMinutes(30)).build();
+    private final Cache<String, Boolean> finalSent = Caffeine.newBuilder()
+            .maximumSize(50_000).expireAfterWrite(Duration.ofMinutes(30)).build();
 
-        if (!isFinal) {
-            // Cancel any pending partial translation for this session+language and
-            // reschedule, so a fast-talking teacher doesn't flood students with
-            // half-formed captions ("handle partial segments without excessive flicker").
-            var existing = pendingPartials.get(debounceKey);
-            if (existing != null) existing.cancel(false);
-            var future = debounceExecutor.schedule(
-                    () -> doTranslate(segment, targetLang, false),
-                    PARTIAL_DEBOUNCE_MS, TimeUnit.MILLISECONDS);
-            pendingPartials.put(debounceKey, future);
-        } else {
-            var existing = pendingPartials.remove(debounceKey);
-            if (existing != null) existing.cancel(false);
-            doTranslate(segment, targetLang, true);
-        }
+    public void translatePartial(SegmentSnapshot segment, String targetLang) {
+        String key = segment.segmentId() + ":" + targetLang;
+        if (finalSent.getIfPresent(key) != null) return;
+        latestPartialText.put(key, segment.text());
+        ScheduledFuture<?> previous = pendingPartials.put(key, debounceExecutor.schedule(() -> {
+            pendingPartials.remove(key);
+            translate(segment, targetLang).whenComplete((text, error) -> {
+                if (error != null || text == null) return; // partial failures are silent; the final will retry
+                if (finalSent.getIfPresent(key) != null) return;
+                if (!Objects.equals(latestPartialText.get(key), segment.text())) return; // stale
+                broadcastService.broadcastToSession(segment.sessionId(), new WsEvent(EventType.TRANSLATION_PARTIAL,
+                        payload(null, segment, targetLang, text, false)));
+            });
+        }, PARTIAL_DEBOUNCE_MS, TimeUnit.MILLISECONDS));
+        if (previous != null) previous.cancel(false);
     }
 
-    private void doTranslate(TranscriptSegment segment, String targetLang, boolean isFinal) {
-        cachedTranslate(segment.originalText, segment.sourceLanguage, targetLang)
-                .whenComplete((translatedText, error) -> {
-                    if (error != null) {
-                        handleFailureWithFallback(segment, targetLang, isFinal);
-                        return;
-                    }
-                    persistAndBroadcast(segment, targetLang, translatedText, isFinal);
+    public void translateFinal(SegmentSnapshot segment, String targetLang) {
+        String key = segment.segmentId() + ":" + targetLang;
+        ScheduledFuture<?> pending = pendingPartials.remove(key);
+        if (pending != null) pending.cancel(false);
+        latestPartialText.remove(key);
+
+        translate(segment, targetLang).whenComplete((text, error) -> {
+            if (error != null || text == null) {
+                LOG.warnf("Final translation %s -> %s failed: %s", segment.sourceLanguage(), targetLang,
+                        error == null ? "empty" : error.getMessage());
+                broadcastService.broadcastToSession(segment.sessionId(), new WsEvent(EventType.ERROR, Map.of(
+                        "scope", "TRANSLATION",
+                        "code", "TRANSLATION_UNAVAILABLE",
+                        "targetLanguage", targetLang,
+                        "transcriptSegmentId", segment.segmentId().toString(),
+                        "message", "Translation temporarily unavailable for " + targetLang)));
+                return;
+            }
+            finalSent.put(key, Boolean.TRUE);
+            UUID translationId = persistFinal(segment, targetLang, text);
+            if (translationId == null) return; // segment deleted meanwhile
+            broadcastService.broadcastToSession(segment.sessionId(), new WsEvent(EventType.TRANSLATION_FINAL,
+                    payload(translationId, segment, targetLang, text, true)));
+            ttsOrchestrator.maybeSynthesize(segment, translationId, targetLang, text);
+        });
+    }
+
+    private CompletableFuture<String> translate(SegmentSnapshot segment, String targetLang) {
+        String cacheKey = segment.sourceLanguage() + "|" + targetLang + "|" + segment.text();
+        String cached = translationCache.getIfPresent(cacheKey);
+        if (cached != null) return CompletableFuture.completedFuture(cached);
+        var chain = providerRegistry.translationChain(segment.sessionId(), targetLang);
+        return providerRegistry.execute(ProviderType.TRANSLATION, chain, segment.sessionId(),
+                        segment.text().length(),
+                        p -> p.translate(segment.text(), segment.sourceLanguage(), targetLang, Map.of()))
+                .thenApply(text -> {
+                    translationCache.put(cacheKey, text);
+                    return text;
                 });
     }
 
-    @CacheResult(cacheName = "translation-cache")
-    public CompletableFuture<String> cachedTranslate(String text, String sourceLang, String targetLang) {
-        TranslationProvider provider = providerRegistry.resolveTranslation();
-        return provider.translate(text, sourceLang, targetLang, Map.of()).toCompletableFuture();
+    private UUID persistFinal(SegmentSnapshot segment, String targetLang, String text) {
+        try {
+            return QuarkusTransaction.requiringNew().call(() -> {
+                if (TranscriptSegment.findById(segment.segmentId()) == null) return null;
+                TranslationSegment t = TranslationSegment.findFor(segment.segmentId(), targetLang);
+                if (t == null) {
+                    t = new TranslationSegment();
+                    t.transcriptSegmentId = segment.segmentId();
+                    t.targetLanguage = targetLang;
+                    t.translatedText = text;
+                    t.isFinal = true;
+                    t.persist();
+                } else {
+                    t.translatedText = text;
+                    t.isFinal = true;
+                }
+                return t.id;
+            });
+        } catch (Exception e) {
+            LOG.warnf("Could not persist translation: %s", e.getMessage());
+            return null;
+        }
     }
 
-    private void handleFailureWithFallback(TranscriptSegment segment, String targetLang, boolean isFinal) {
-        // TODO: look up fallbackProviderCode via providerRegistry.fallbackCodeFor(...) and retry once.
-        // If fallback also fails, broadcast an ERROR event so the student UI can show a notice
-        // while captions in other languages keep flowing.
-        broadcastService.broadcastToSession(segment.sessionId, new WsEvent(EventType.ERROR,
-                Map.of("scope", "TRANSLATION", "targetLanguage", targetLang,
-                        "message", "Translation temporarily unavailable for " + targetLang)));
+    private static Map<String, Object> payload(UUID translationId, SegmentSnapshot segment, String targetLang,
+                                               String text, boolean isFinal) {
+        Map<String, Object> p = new HashMap<>();
+        if (translationId != null) p.put("translationId", translationId.toString());
+        p.put("transcriptSegmentId", segment.segmentId().toString());
+        p.put("sequenceNo", segment.sequenceNo());
+        p.put("sourceLanguage", segment.sourceLanguage());
+        p.put("targetLanguage", targetLang);
+        p.put("text", text);
+        p.put("isFinal", isFinal);
+        return p;
     }
 
-    @Transactional
-    protected void persistAndBroadcast(TranscriptSegment segment, String targetLang, String translatedText, boolean isFinal) {
-        TranslationSegment translation = new TranslationSegment();
-        translation.transcriptSegmentId = segment.id;
-        translation.targetLanguage = targetLang;
-        translation.translatedText = translatedText;
-        translation.isFinal = isFinal;
-        translation.persist();
-
-        broadcastService.broadcastToSession(segment.sessionId, new WsEvent(isFinal ? EventType.TRANSLATION_FINAL : EventType.TRANSLATION_PARTIAL,
-                Map.of(
-                        "translationId", translation.id.toString(),
-                        "transcriptSegmentId", segment.id.toString(),
-                        "targetLanguage", targetLang,
-                        "text", translatedText,
-                        "isFinal", isFinal
-                )));
-
-        ttsOrchestrator.maybeSynthesize(translation, segment.sessionId);
+    @PreDestroy
+    void shutdown() {
+        debounceExecutor.shutdownNow();
     }
 }

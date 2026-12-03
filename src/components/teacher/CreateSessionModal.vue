@@ -4,7 +4,7 @@
 
       <!-- Header -->
       <v-sheet color="primary" rounded="t-xl" class="px-6 py-5">
-        <div class="d-flex align-center gap-3">
+        <div class="d-flex align-center ga-3">
           <v-avatar color="white" size="40" rounded="lg">
             <v-icon color="primary" size="22">mdi-plus-circle</v-icon>
           </v-avatar>
@@ -62,9 +62,16 @@
             :items="languageItems"
             variant="outlined"
             rounded="lg"
-            class="mb-3"
+            class="mb-1"
             hint="Gjuha në të cilën do të flisni"
             persistent-hint
+          />
+          <v-switch
+            v-model="form.autoDetectSource"
+            color="primary" density="compact" class="mb-2"
+            label="Zbulim automatik i gjuhës (vetëm me STT në server)"
+            :disabled="!configStore.serverStt"
+            hide-details
           />
 
           <v-select
@@ -126,19 +133,33 @@
               class="mb-2"
             />
             <v-switch
-              v-model="form.recordingEnabled"
-              label="Regjistro audio (server-side)"
+              v-model="form.transcriptStorageEnabled"
+              label="Ruaj transkriptin pas sesionit"
               color="primary"
               density="compact"
               hide-details
+              class="mb-2"
+              :disabled="configStore.config && !configStore.config.storeTranscripts"
             />
+            <v-switch
+              v-model="form.recordingEnabled"
+              label="Regjistro audio e mësuesit (server-side)"
+              color="primary"
+              density="compact"
+              hide-details
+              :disabled="configStore.config && !configStore.config.allowRecording"
+            />
+            <p class="text-caption text-medium-emphasis mt-2 mb-0">
+              Audio nuk ruhet si parazgjedhje. Regjistrimet nuk janë kurrë të dukshme për studentët.
+            </p>
           </v-sheet>
+          <v-alert v-if="error" type="error" variant="tonal" density="compact" rounded="lg" class="mt-4">{{ error }}</v-alert>
 
         </v-form>
       </v-card-text>
 
       <v-divider />
-      <v-card-actions class="px-6 py-4 gap-2">
+      <v-card-actions class="px-6 py-4 ga-2">
         <v-btn variant="text" rounded="lg" size="large" @click="model = false">Anulo</v-btn>
         <v-spacer />
         <v-btn color="primary" variant="flat" prepend-icon="mdi-play-circle"
@@ -151,45 +172,55 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useSessionStore } from '../../stores/session.js'
 import { useWorkspaceStore } from '../../stores/workspace.js'
+import { useConfigStore, LANGUAGE_META } from '../../stores/config.js'
+import { apiErrorMessage } from '../../services/api.js'
 
 const model = defineModel()
 const emit = defineEmits(['created'])
 const sessionStore = useSessionStore()
 const workspaceStore = useWorkspaceStore()
+const configStore = useConfigStore()
 const formRef = ref()
 const saving = ref(false)
+const error = ref('')
 
-const form = ref({
-  title: '',
-  courseId: 'cs401',
-  sourceLanguage: 'IT',
-  targetLanguages: ['EN', 'SQ'],
-  accessMode: 'OPEN',
-  maxParticipants: 300,
-  recordingEnabled: false,
-  studentTranscriptDownloadEnabled: true,
-})
+function defaults() {
+  return {
+    title: '',
+    courseId: workspaceStore.courses[0]?.id ?? null,
+    sourceLanguage: 'IT',
+    autoDetectSource: false,
+    targetLanguages: ['EN', 'SQ'],
+    accessMode: 'OPEN',
+    maxParticipants: configStore.config?.maxParticipantsPerSession ?? 300,
+    recordingEnabled: false,
+    studentTranscriptDownloadEnabled: true,
+    transcriptStorageEnabled: true,
+  }
+}
+const form = ref(defaults())
+
+watch(model, (open) => { if (open) { configStore.load(); error.value = '' } })
 
 const courses = computed(() => workspaceStore.courses)
-
-const languageItems = [
-  { title: '🇮🇹 Italisht', value: 'IT' },
-  { title: '🇬🇧 Anglisht', value: 'EN' },
-  { title: '🇦🇱 Shqip', value: 'SQ' },
-]
-
-const targetLangItems = computed(() => languageItems.filter(l => l.value !== form.value.sourceLanguage))
+const langItem = (v) => ({ title: `${LANGUAGE_META[v]?.flag ?? ''} ${LANGUAGE_META[v]?.label ?? v}`, value: v })
+const languageItems = computed(() => configStore.sourceLanguages.map(langItem))
+const targetLangItems = computed(() => configStore.targetLanguages.filter(l => l !== form.value.sourceLanguage).map(langItem))
+watch(() => form.value.sourceLanguage, (src) => {
+  form.value.targetLanguages = form.value.targetLanguages.filter(l => l !== src)
+  if (!form.value.targetLanguages.length) form.value.targetLanguages = configStore.targetLanguages.filter(l => l !== src)
+})
 
 const accessModes = [
   { title: '🔓 I Hapur — kushdo me QR/link', value: 'OPEN' },
-  { title: '🔒 Privat — vetëm me llogari', value: 'CLOSED' },
+  { title: '🔒 I Mbyllur — vetëm përdorues të autentikuar', value: 'CLOSED' },
 ]
 
 function resetForm() {
-  form.value = { title: '', courseId: 'cs401', sourceLanguage: 'IT', targetLanguages: ['EN', 'SQ'], accessMode: 'OPEN', maxParticipants: 300, recordingEnabled: false, studentTranscriptDownloadEnabled: true }
+  form.value = defaults()
   formRef.value?.resetValidation()
 }
 
@@ -197,14 +228,14 @@ async function submit() {
   const { valid } = await formRef.value.validate()
   if (!valid) return
   saving.value = true
+  error.value = ''
   try {
-    const session = await sessionStore.createSession(form.value)
+    const session = await sessionStore.createSession({ ...form.value, title: form.value.title.trim() })
     model.value = false
     resetForm()
     emit('created', session.id)
   } catch (e) {
-    // TODO: surface e via a snackbar in the parent dashboard once one exists here.
-    console.error('Failed to create session', e)
+    error.value = apiErrorMessage(e, 'Sesioni nuk u krijua. Kontrolloni lidhjen me serverin.')
   } finally {
     saving.value = false
   }

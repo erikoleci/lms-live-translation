@@ -19,20 +19,24 @@ public record SessionResponse(
         String joinCode,
         boolean recordingEnabled,
         boolean studentTranscriptDownloadEnabled,
+        boolean transcriptStorageEnabled,
         int maxParticipants,
         long participantCount,
+        long costSpentCents,
         Instant createdAt,
         Instant startedAt,
         Instant endedAt,
-        Instant expiresAt
+        Instant expiresAt,
+        Instant lastActivityAt
 ) {
     public static SessionResponse from(LiveSession s, long participantCount) {
         return new SessionResponse(
                 s.id, s.title, s.teacherId, s.courseId,
                 s.accessMode.name(), s.sourceLanguage, s.autoDetectSource,
                 s.targetLanguageList(), s.status.name(), s.joinCode,
-                s.recordingEnabled, s.studentTranscriptDownloadEnabled, s.maxParticipants,
-                participantCount, s.createdAt, s.startedAt, s.endedAt, s.expiresAt
+                s.recordingEnabled, s.studentTranscriptDownloadEnabled, s.transcriptStorageEnabled,
+                s.maxParticipants, participantCount, s.costSpentCents,
+                s.createdAt, s.startedAt, s.endedAt, s.expiresAt, s.lastActivityAt
         );
     }
 }

@@ -27,6 +27,9 @@ public class AudioRecording extends PanacheEntityBase {
     @Column(name = "size_bytes")
     public Long sizeBytes;
 
+    @Column(name = "sample_rate_hz")
+    public Integer sampleRateHz;
+
     @Column(name = "retention_until")
     public Instant retentionUntil;
 
@@ -37,6 +40,6 @@ public class AudioRecording extends PanacheEntityBase {
     public Instant deletedAt;
 
     public static AudioRecording findBySession(UUID sessionId) {
-        return find("sessionId", sessionId).firstResult();
+        return find("sessionId = ?1 and deletedAt is null order by createdAt desc", sessionId).firstResult();
     }
 }

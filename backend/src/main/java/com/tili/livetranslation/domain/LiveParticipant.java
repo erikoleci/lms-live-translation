@@ -43,10 +43,15 @@ public class LiveParticipant extends PanacheEntityBase {
     public ConnectionStatus connectionStatus = ConnectionStatus.CONNECTED;
 
     public static List<LiveParticipant> findActiveBySession(UUID sessionId) {
-        return list("sessionId = ?1 and connectionStatus = ?2", sessionId, ConnectionStatus.CONNECTED);
+        return list("sessionId = ?1 and connectionStatus = ?2 and leftAt is null", sessionId, ConnectionStatus.CONNECTED);
+    }
+
+    /** Participants who have joined and not left (used for capacity checks). */
+    public static long countJoinedBySession(UUID sessionId) {
+        return count("sessionId = ?1 and leftAt is null", sessionId);
     }
 
     public static long countActiveBySession(UUID sessionId) {
-        return count("sessionId = ?1 and connectionStatus = ?2", sessionId, ConnectionStatus.CONNECTED);
+        return count("sessionId = ?1 and connectionStatus = ?2 and leftAt is null", sessionId, ConnectionStatus.CONNECTED);
     }
 }

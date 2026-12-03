@@ -1,190 +1,208 @@
 <template>
-  <v-layout style="height:100vh; overflow:hidden">
+  <v-layout style="height:100vh; overflow:hidden" :class="{ 'zana-high-contrast': uiStore.highContrastMode }">
 
     <!-- APP BAR -->
     <v-app-bar flat border="b" height="60" density="compact" color="surface">
-      <div class="d-flex align-center gap-2 ml-3">
+      <div class="d-flex align-center ga-2 ml-3 overflow-hidden">
         <v-avatar size="32" rounded="lg">
           <v-img src="/zana.png" alt="ZANA" cover />
         </v-avatar>
-        <div>
-          <div class="text-body-2 font-weight-bold">{{ session?.title ?? 'Sesion Live' }}</div>
-          <div class="d-flex align-center gap-1">
+        <div class="overflow-hidden">
+          <div class="text-body-2 font-weight-bold text-truncate">{{ session?.title ?? 'Sesion Live' }}</div>
+          <div class="d-flex align-center ga-1">
             <StatusChip v-if="session" :status="session.status" />
-            <ConnectionStatus :status="wsStatus" />
+            <ConnectionStatus :status="live.status.value" />
           </div>
         </div>
       </div>
 
       <template #append>
-        <div class="d-flex align-center gap-1 pr-2">
-
-          <!-- Language switcher — i madh dhe i qartë -->
-          <div class="d-flex gap-1">
+        <div class="d-flex align-center ga-1 pr-2">
+          <div class="d-flex ga-1" role="radiogroup" aria-label="Gjuha e caption-eve">
             <v-btn
-              v-for="lang in availableLangs"
-              :key="lang.value"
-              :color="selectedLanguage === lang.value ? 'primary' : 'default'"
-              :variant="selectedLanguage === lang.value ? 'flat' : 'text'"
-              size="small"
-              rounded="lg"
-              class="px-2"
-              @click="selectedLanguage = lang.value"
+              v-for="lang in languages" :key="lang"
+              :color="selectedLanguage === lang ? 'primary' : 'default'"
+              :variant="selectedLanguage === lang ? 'flat' : 'text'"
+              size="small" rounded="lg" class="px-2"
+              role="radio" :aria-checked="selectedLanguage === lang" :aria-label="LANGUAGE_META[lang]?.label"
+              @click="selectedLanguage = lang"
             >
-              <span style="font-size:16px">{{ lang.flag }}</span>
-              <span class="d-none d-sm-inline ml-1 text-caption font-weight-bold">{{ lang.shortLabel }}</span>
+              <span style="font-size:16px">{{ LANGUAGE_META[lang]?.flag }}</span>
+              <span class="d-none d-sm-inline ml-1 text-caption font-weight-bold">{{ LANGUAGE_META[lang]?.short }}</span>
             </v-btn>
           </div>
 
-          <v-divider vertical class="mx-1" style="height:24px" />
+          <v-divider vertical class="mx-1 d-none d-sm-flex" style="height:24px" />
 
-          <!-- Font size -->
-          <v-btn icon="mdi-format-font-size-decrease" size="small" variant="text"
+          <v-btn :icon="audioEnabled ? 'mdi-volume-high' : 'mdi-volume-off'" size="small" variant="text"
+            :color="audioEnabled ? 'success' : undefined" :aria-pressed="audioEnabled"
+            :aria-label="audioEnabled ? 'Çaktivizo audion e përkthyer' : 'Aktivizo audion e përkthyer'"
+            @click="toggleAudio" />
+          <v-btn icon="mdi-format-font-size-decrease" size="small" variant="text" class="d-none d-sm-flex" aria-label="Zvogëlo tekstin"
             @click="uiStore.setCaptionFontSize(uiStore.captionFontSize - 2)" />
-          <v-btn icon="mdi-format-font-size-increase" size="small" variant="text"
+          <v-btn icon="mdi-format-font-size-increase" size="small" variant="text" class="d-none d-sm-flex" aria-label="Zmadho tekstin"
             @click="uiStore.setCaptionFontSize(uiStore.captionFontSize + 2)" />
-
-          <v-btn
-            :icon="uiStore.darkMode ? 'mdi-weather-sunny' : 'mdi-weather-night'"
-            variant="text" size="small" @click="uiStore.toggleDarkMode()" />
-
-          <v-btn icon="mdi-cog-outline" variant="tonal" size="small" @click="showSettings = !showSettings" />
-
-          <v-btn icon="mdi-exit-to-app" variant="tonal" size="small" color="error" @click="leave" />
+          <v-btn :icon="uiStore.darkMode ? 'mdi-weather-sunny' : 'mdi-weather-night'" variant="text" size="small"
+            :aria-label="uiStore.darkMode ? 'Temë e çelët' : 'Temë e errët'" @click="uiStore.toggleDarkMode()" />
+          <v-btn icon="mdi-contrast-circle" variant="text" size="small" class="d-none d-sm-flex"
+            :aria-pressed="uiStore.highContrastMode" aria-label="Kontrast i lartë" @click="uiStore.toggleHighContrast()" />
+          <v-btn icon="mdi-cog-outline" variant="tonal" size="small" aria-label="Cilësimet" @click="showSettings = !showSettings" />
+          <v-btn icon="mdi-exit-to-app" variant="tonal" size="small" color="error" aria-label="Dil nga sesioni" @click="leave" />
         </div>
       </template>
     </v-app-bar>
 
     <!-- Settings drawer (desktop) -->
-    <v-navigation-drawer v-if="!smAndDown" v-model="showSettings" temporary location="right" width="300">
+    <v-navigation-drawer v-if="!smAndDown" v-model="showSettings" temporary location="right" width="320">
       <v-list-item class="py-4">
         <v-list-item-title class="text-body-1 font-weight-bold">Cilësimet</v-list-item-title>
         <template #append>
-          <v-btn icon="mdi-close" size="small" variant="text" @click="showSettings = false" />
+          <v-btn icon="mdi-close" size="small" variant="text" aria-label="Mbyll" @click="showSettings = false" />
         </template>
       </v-list-item>
       <v-divider />
-      <SettingsPanelContent
-        v-model:selected-language="selectedLanguage"
-        v-model:show-original="showOriginal"
-        v-model:audio-enabled="audioEnabled"
-        v-model:selected-voice="selectedVoice"
-        :available-voices="[]"
-        :participants="participants"
-        :participant-count="session?.participantCount ?? 0"
-        :caption-font-size="uiStore.captionFontSize"
-        @update:caption-font-size="uiStore.setCaptionFontSize($event)"
-      />
+      <SettingsPanelContent v-bind="settingsProps" v-on="settingsListeners" />
+      <div class="px-4 pb-4">
+        <v-btn-toggle v-model="captionMode" mandatory density="comfortable" rounded="lg" color="primary" class="mb-3" aria-label="Lloji i caption-eve">
+          <v-btn value="translated" size="small">Të përkthyera</v-btn>
+          <v-btn value="original" size="small">Origjinale</v-btn>
+        </v-btn-toggle>
+        <v-btn v-if="canDownload" block variant="tonal" prepend-icon="mdi-download" rounded="lg" @click="downloadTranscript">Shkarko transkriptin</v-btn>
+      </div>
     </v-navigation-drawer>
 
-    <!-- ZONA KRYESORE E CAPTION-EVE -->
     <v-main>
-      <v-sheet
-        :color="uiStore.darkMode ? '#121212' : '#F5F5F5'"
-        class="d-flex flex-column"
-        style="height:100%; position:relative"
-      >
+      <v-sheet :color="uiStore.darkMode ? '#121212' : '#F5F5F5'" class="d-flex flex-column" style="height:100%; position:relative">
 
-        <!-- Waiting state -->
-        <div v-if="!segments.length" class="d-flex flex-column align-center justify-center flex-grow-1 gap-4">
+        <!-- AI voice disclosure (spec 4.5 / 11) -->
+        <v-sheet v-if="audioEnabled" color="blue-lighten-5" class="d-flex align-center ga-2 px-4 py-1 flex-shrink-0" role="note">
+          <v-icon size="18" color="primary">mdi-robot</v-icon>
+          <span class="text-caption text-primary flex-grow-1">
+            Po dëgjoni audio të gjeneruar nga AI ({{ voiceLabel(selectedVoice) }}) — nuk është zëri i mësuesit.
+          </span>
+          <v-btn size="x-small" variant="text" color="primary" :icon="tts.paused.value ? 'mdi-play' : 'mdi-pause'"
+            :aria-label="tts.paused.value ? 'Luaj audion' : 'Ndalo audion'"
+            @click="tts.paused.value ? tts.play() : tts.pause()" />
+        </v-sheet>
+        <v-alert v-if="notice" type="warning" variant="tonal" density="compact" rounded="0" closable class="flex-shrink-0 text-caption"
+          @click:close="notice = ''">{{ notice }}</v-alert>
+
+        <!-- Ended -->
+        <div v-if="ended" class="d-flex flex-column align-center justify-center flex-grow-1 ga-3 pa-6 text-center">
+          <v-icon size="56" color="grey">mdi-check-circle-outline</v-icon>
+          <p class="text-h6 font-weight-bold">Sesioni përfundoi</p>
+          <p class="text-body-2 text-medium-emphasis">Faleminderit që ndoqët mësimin.</p>
+          <v-btn v-if="canDownload" color="primary" prepend-icon="mdi-download" rounded="xl" @click="downloadTranscript">Shkarko transkriptin</v-btn>
+          <v-btn variant="text" @click="leave">Dil</v-btn>
+        </div>
+
+        <!-- Unauthorized (token expired / removed) -->
+        <div v-else-if="live.status.value === 'UNAUTHORIZED'" class="d-flex flex-column align-center justify-center flex-grow-1 ga-3 pa-6 text-center">
+          <v-icon size="56" color="error">mdi-lock-alert</v-icon>
+          <p class="text-body-1 font-weight-bold">Leja juaj për këtë sesion ka skaduar.</p>
+          <v-btn color="primary" rounded="xl" @click="rejoin">Hyr përsëri</v-btn>
+        </div>
+
+        <!-- Waiting -->
+        <div v-else-if="!segments.length" class="d-flex flex-column align-center justify-center flex-grow-1 ga-4">
           <v-progress-circular indeterminate color="primary" size="56" width="4" />
           <div class="text-center">
-            <p class="text-body-1 font-weight-bold mb-1">Duke pritur mësuesin…</p>
+            <p class="text-body-1 font-weight-bold mb-1">
+              {{ session?.status === 'PAUSED' ? 'Mësuesi e ka pauzuar sesionin…' : 'Duke pritur mësuesin…' }}
+            </p>
             <p class="text-body-2 text-medium-emphasis">Caption-et do të shfaqen këtu automatikisht</p>
           </div>
-          <!-- Language reminder -->
-          <v-chip :color="langColor" variant="flat" prepend-icon="mdi-translate" size="large" class="mt-2">
-            Duke parë: {{ currentLangLabel }}
+          <v-chip :color="LANGUAGE_META[selectedLanguage]?.color" variant="flat" prepend-icon="mdi-translate" size="large">
+            Duke parë: {{ LANGUAGE_META[selectedLanguage]?.label }}
           </v-chip>
         </div>
 
-        <!-- Caption blocks -->
-        <div v-else ref="captionContainer"
-          class="flex-grow-1 overflow-hidden d-flex flex-column justify-end pa-4 pa-sm-6 pa-md-8">
-          <v-slide-y-reverse-transition group leave-absolute>
-            <div v-for="seg in visibleSegments" :key="seg.id" class="mb-3">
-              <!-- Partial indicator -->
-              <div v-if="!seg.isFinal" class="d-flex align-center gap-1 mb-1">
-                <v-progress-circular indeterminate size="10" width="2" color="orange" />
-                <span class="text-caption text-orange">Duke transkriptuar…</span>
-              </div>
-
-              <v-sheet
-                rounded="2xl"
-                :color="uiStore.darkMode ? '#1E1E1E' : 'white'"
-                :style="`border-left: 4px solid ${seg.isFinal ? '#1565C0' : '#FF9800'}; opacity: ${seg.isFinal ? 1 : 0.85}`"
-                class="pa-4 pa-sm-5"
-                elevation="2"
-              >
-                <p class="ma-0 font-weight-medium"
-                  :class="uiStore.darkMode ? 'text-white' : ''"
-                  :style="`font-size: ${uiStore.captionFontSize}px; line-height: 1.6`">
-                  {{ displayText(seg) }}
-                </p>
-
-                <!-- Teksti origjinal (opsional) -->
-                <div v-if="showOriginal && selectedLanguage !== seg.sourceLanguage"
-                  class="d-flex align-center gap-1 mt-2 pt-2" style="border-top: 1px solid rgba(0,0,0,0.08)">
-                  <v-icon size="12" color="grey">mdi-translate</v-icon>
-                  <span class="text-caption text-medium-emphasis font-italic">{{ seg.originalText }}</span>
-                </div>
-              </v-sheet>
+        <!-- Captions -->
+        <div v-else class="flex-grow-1 overflow-hidden d-flex flex-column justify-end pa-4 pa-sm-6 pa-md-8"
+          aria-live="polite" aria-relevant="additions text" role="log" aria-label="Caption-et live">
+          <div v-for="seg in visibleSegments" :key="seg.id" class="mb-3">
+            <div v-if="!seg.isFinal" class="d-flex align-center ga-1 mb-1" aria-hidden="true">
+              <v-progress-circular indeterminate size="10" width="2" color="orange" />
+              <span class="text-caption text-orange">Duke transkriptuar…</span>
             </div>
-          </v-slide-y-reverse-transition>
+            <v-sheet
+              rounded="xl"
+              :color="uiStore.darkMode ? '#1E1E1E' : 'white'"
+              :style="`border-left: 4px solid ${seg.isFinal ? '#1565C0' : '#FF9800'}; opacity: ${seg.isFinal ? 1 : 0.85}`"
+              class="pa-4 pa-sm-5" elevation="2"
+            >
+              <p class="ma-0 font-weight-medium" :class="uiStore.darkMode ? 'text-white' : ''"
+                :style="`font-size: ${uiStore.captionFontSize}px; line-height: 1.6`"
+                :lang="captionLang(seg).toLowerCase()">
+                {{ displayText(seg) }}
+                <span v-if="isPendingTranslation(seg)" class="text-medium-emphasis" title="Përkthimi po vjen">…</span>
+              </p>
+              <div v-if="showOriginal && captionMode === 'translated' && selectedLanguage !== seg.sourceLanguage"
+                class="d-flex align-center ga-1 mt-2 pt-2" style="border-top: 1px solid rgba(0,0,0,0.08)">
+                <v-icon size="12" color="grey">mdi-translate</v-icon>
+                <span class="text-caption text-medium-emphasis font-italic" :lang="seg.sourceLanguage?.toLowerCase()">{{ seg.originalText }}</span>
+              </div>
+            </v-sheet>
+          </div>
         </div>
 
-        <!-- Info bar poshtë -->
-        <div class="d-flex align-center gap-3 px-4 py-2 flex-shrink-0"
-          style="border-top: 1px solid rgba(0,0,0,0.08)">
-          <v-chip :color="langColor" size="small" variant="tonal">
-            <span style="font-size:14px" class="mr-1">{{ currentLangFlag }}</span>
-            {{ currentLangLabel }}
+        <!-- Footer -->
+        <div class="d-flex align-center ga-2 px-4 py-2 flex-shrink-0 flex-wrap" style="border-top: 1px solid rgba(0,0,0,0.08)">
+          <v-chip :color="LANGUAGE_META[selectedLanguage]?.color" size="small" variant="tonal">
+            <span style="font-size:14px" class="mr-1">{{ LANGUAGE_META[selectedLanguage]?.flag }}</span>
+            {{ LANGUAGE_META[selectedLanguage]?.label }}
           </v-chip>
-          <v-chip v-if="audioEnabled" color="success" size="small" variant="tonal" prepend-icon="mdi-volume-high">
-            Audio ON
+          <v-chip size="small" variant="tonal" @click="captionMode = captionMode === 'translated' ? 'original' : 'translated'">
+            {{ captionMode === 'translated' ? 'Të përkthyera' : 'Origjinale' }}
           </v-chip>
+          <v-chip v-if="audioEnabled" color="success" size="small" variant="tonal" prepend-icon="mdi-volume-high">Audio ON</v-chip>
           <v-spacer />
-          <span class="text-caption text-medium-emphasis">{{ segments.length }} segmente</span>
+          <span class="text-caption text-medium-emphasis">{{ session?.participantCount ?? 0 }} studentë · {{ segments.length }} segmente</span>
         </div>
       </v-sheet>
     </v-main>
 
-    <!-- Mobile settings bottom sheet -->
+    <!-- Mobile settings -->
     <v-bottom-sheet v-if="smAndDown" v-model="showSettings">
-      <v-sheet rounded="t-xl" max-height="80vh" class="overflow-y-auto">
+      <v-sheet rounded="t-xl" max-height="85vh" class="overflow-y-auto">
         <v-list-item class="py-4">
           <v-list-item-title class="text-body-1 font-weight-bold">Cilësimet</v-list-item-title>
           <template #append>
-            <v-btn icon="mdi-close" size="small" variant="text" @click="showSettings = false" />
+            <v-btn icon="mdi-close" size="small" variant="text" aria-label="Mbyll" @click="showSettings = false" />
           </template>
         </v-list-item>
         <v-divider />
-        <SettingsPanelContent
-          v-model:selected-language="selectedLanguage"
-          v-model:show-original="showOriginal"
-          v-model:audio-enabled="audioEnabled"
-          v-model:selected-voice="selectedVoice"
-          :available-voices="[]"
-          :participants="participants"
-          :participant-count="session?.participantCount ?? 0"
-          :caption-font-size="uiStore.captionFontSize"
-          @update:caption-font-size="uiStore.setCaptionFontSize($event)"
-        />
+        <SettingsPanelContent v-bind="settingsProps" v-on="settingsListeners" />
+        <div class="px-4 pb-6">
+          <v-btn-toggle v-model="captionMode" mandatory density="comfortable" rounded="lg" color="primary" class="mb-3">
+            <v-btn value="translated" size="small">Të përkthyera</v-btn>
+            <v-btn value="original" size="small">Origjinale</v-btn>
+          </v-btn-toggle>
+          <div class="d-flex ga-2 mb-3">
+            <v-btn variant="tonal" size="small" prepend-icon="mdi-contrast-circle" @click="uiStore.toggleHighContrast()">Kontrast</v-btn>
+          </div>
+          <v-btn v-if="canDownload" block variant="tonal" prepend-icon="mdi-download" rounded="lg" @click="downloadTranscript">Shkarko transkriptin</v-btn>
+        </div>
       </v-sheet>
     </v-bottom-sheet>
 
+    <v-snackbar v-model="snack.show" :color="snack.color" timeout="3000">{{ snack.text }}</v-snackbar>
   </v-layout>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import { useSessionStore } from '../../stores/session.js'
 import { useParticipantStore } from '../../stores/participant.js'
 import { useUiStore } from '../../stores/ui.js'
+import { useConfigStore, LANGUAGE_META, voiceLabel } from '../../stores/config.js'
 import { useLiveEvents } from '../../composables/useLiveEvents.js'
 import { useBrowserTts } from '../../composables/useBrowserTts.js'
+import { useTtsQueue } from '../../composables/useTtsQueue.js'
+import { sessionApi } from '../../services/sessionApi.js'
+import { publicApi, downloadWith, apiErrorMessage } from '../../services/api.js'
 import SettingsPanelContent from '../../components/student/SettingsPanelContent.vue'
 import StatusChip from '../../components/shared/StatusChip.vue'
 import ConnectionStatus from '../../components/shared/ConnectionStatus.vue'
@@ -195,77 +213,184 @@ const { smAndDown } = useDisplay()
 const sessionStore = useSessionStore()
 const participantStore = useParticipantStore()
 const uiStore = useUiStore()
+const configStore = useConfigStore()
 
 const sessionId = route.params.id
+const participant = computed(() => participantStore.forSession(sessionId))
 const session = computed(() => sessionStore.getSession(sessionId))
 const segments = computed(() => sessionStore.getTranscript(sessionId))
 const visibleSegments = computed(() => segments.value.slice(-4))
-const participants = computed(() => participantStore.getParticipantsForSession(sessionId))
+const languages = computed(() => {
+  const s = session.value
+  return s ? [...new Set([s.sourceLanguage, ...(s.targetLanguages ?? [])])] : ['SQ', 'EN', 'IT']
+})
 
-const selectedLanguage = ref(participantStore.currentParticipant?.targetLanguage ?? 'SQ')
+const selectedLanguage = ref(participant.value?.targetLanguage ?? 'SQ')
+const audioEnabled = ref(!!participant.value?.audioEnabled)
+const selectedVoice = ref(participant.value?.voiceCode ?? '')
+const captionMode = ref('translated')
 const showOriginal = ref(false)
 const showSettings = ref(false)
-const audioEnabled = ref(false)
-const selectedVoice = ref('')
+const ended = ref(false)
+const notice = ref('')
+const snack = ref({ show: false, text: '', color: 'success' })
+const voices = ref({})
 
-// Real caption/translation feed (spec 6.2) — replaces the fake 'CONNECTED' stub.
-const { status: wsStatus, connect: wsConnect, disconnect: wsDisconnect } = useLiveEvents(sessionId)
+/** Server TTS when the admin enabled a TTS provider, otherwise the device's own speech synthesis. */
+const useDeviceVoice = computed(() => configStore.config && !configStore.serverTts)
+const availableVoices = computed(() => {
+  if (useDeviceVoice.value) return [{ code: 'device', name: voiceLabel('device'), icon: 'mdi-cellphone-sound' }]
+  return (voices.value[selectedLanguage.value] ?? []).map(code => ({
+    code, name: voiceLabel(code), icon: code.includes('-male') ? 'mdi-gender-male' : 'mdi-gender-female',
+  }))
+})
+const canDownload = computed(() => !!session.value?.studentTranscriptDownloadEnabled)
 
-const availableLangs = [
-  { value: 'SQ', shortLabel: 'SHQ', flag: '🇦🇱' },
-  { value: 'EN', shortLabel: 'ENG', flag: '🇬🇧' },
-  { value: 'IT', shortLabel: 'ITA', flag: '🇮🇹' },
-]
+const tts = useTtsQueue(() => participant.value?.joinToken)
+const browserTts = useBrowserTts()
 
-const langMeta = { SQ: { label: 'Shqip', flag: '🇦🇱', color: 'red' }, EN: { label: 'English', flag: '🇬🇧', color: 'blue' }, IT: { label: 'Italiano', flag: '🇮🇹', color: 'green' } }
-const currentLangLabel = computed(() => langMeta[selectedLanguage.value]?.label ?? selectedLanguage.value)
-const currentLangFlag = computed(() => langMeta[selectedLanguage.value]?.flag ?? '')
-const langColor = computed(() => langMeta[selectedLanguage.value]?.color ?? 'primary')
+const live = useLiveEvents(sessionId, () => participant.value?.joinToken, {
+  onTts: (p) => {
+    if (!audioEnabled.value || useDeviceVoice.value) return
+    if (p.language === selectedLanguage.value && p.voiceCode === selectedVoice.value) tts.enqueue(p)
+  },
+  onError: (p) => {
+    if (p?.scope === 'TTS' && p.language === selectedLanguage.value && p.audioDisabled) {
+      // spec 6.3: TTS failure -> disable audio, keep captions
+      audioEnabled.value = false
+      tts.clear()
+      notice.value = 'Audio e përkthyer nuk është e disponueshme tani. Caption-et vazhdojnë.'
+    } else if (p?.scope === 'TRANSLATION' && p.targetLanguage === selectedLanguage.value) {
+      notice.value = 'Përkthimi po vonon; po shfaqet teksti origjinal.'
+      setTimeout(() => { notice.value = '' }, 8000)
+    }
+  },
+  onEnded: () => {
+    ended.value = true
+    tts.clear()
+    browserTts.stop()
+    live.disconnect()
+  },
+})
 
 function displayText(seg) {
-  if (selectedLanguage.value === seg.sourceLanguage) return seg.originalText
+  if (captionMode.value === 'original' || selectedLanguage.value === seg.sourceLanguage) return seg.originalText
   const tr = seg.translations?.find(t => t.targetLanguage === selectedLanguage.value)
   return tr?.translatedText ?? seg.originalText
 }
+function captionLang(seg) {
+  if (captionMode.value === 'original') return seg.sourceLanguage ?? 'IT'
+  const tr = seg.translations?.find(t => t.targetLanguage === selectedLanguage.value)
+  return tr ? selectedLanguage.value : (seg.sourceLanguage ?? 'IT')
+}
+function isPendingTranslation(seg) {
+  return captionMode.value === 'translated' && selectedLanguage.value !== seg.sourceLanguage
+    && !seg.translations?.some(t => t.targetLanguage === selectedLanguage.value)
+}
 
-// FREE testing path: speak new final translations out loud via the browser's
-// own SpeechSynthesis (no backend TTS provider needed — see useBrowserTts.js
-// and the backend's TtsOrchestrator, which simply skips synthesis when no
-// cloud TTS provider is configured).
-const { speak: speakTts } = useBrowserTts()
-let lastSpokenSegmentId = null
+// Device voice fallback: speak each final translation once
+let lastSpoken = null
 watch(segments, (segs) => {
-  if (!audioEnabled.value || !segs.length) return
-  const last = segs[segs.length - 1]
-  if (last.id === lastSpokenSegmentId) return
-  const translation = last.translations?.find(t => t.targetLanguage === selectedLanguage.value && t.isFinal)
-  if (!translation) return
-  lastSpokenSegmentId = last.id
-  speakTts(translation.translatedText, selectedLanguage.value)
+  if (!audioEnabled.value || !useDeviceVoice.value || !segs.length) return
+  for (const seg of segs.slice(-3)) {
+    const text = selectedLanguage.value === seg.sourceLanguage
+      ? (seg.isFinal ? seg.originalText : null)
+      : seg.translations?.find(t => t.targetLanguage === selectedLanguage.value && t.isFinal)?.translatedText
+    if (!text || (lastSpoken && seg.sequenceNo <= lastSpoken)) continue
+    lastSpoken = seg.sequenceNo
+    browserTts.speak(text, selectedLanguage.value)
+  }
 }, { deep: true })
 
-function leave() {
-  const p = participantStore.currentParticipant
-  if (p) participantStore.leaveSession(sessionId, p.id)
+function toggleAudio() {
+  audioEnabled.value = !audioEnabled.value
+  if (audioEnabled.value) tts.unlock()
+}
+
+// Push language/audio/voice changes to the backend (TTS only for requested languages — spec 9)
+watch(selectedLanguage, (lang) => {
+  const list = voices.value[lang] ?? []
+  if (!useDeviceVoice.value && !list.includes(selectedVoice.value)) selectedVoice.value = list[0] ?? ''
+  tts.clear()
+  browserTts.stop()
+  lastSpoken = segments.value.at(-1)?.sequenceNo ?? null
+})
+watch([selectedLanguage, audioEnabled, selectedVoice], ([lang, audio, voice]) => {
+  if (!audio) { tts.clear(); browserTts.stop() }
+  if (!participant.value) return
+  participantStore.persistPreferences({
+    targetLanguage: lang,
+    audioEnabled: audio,
+    voiceCode: voice && voice !== 'device' ? voice : undefined,
+  }).catch((e) => { snack.value = { show: true, text: apiErrorMessage(e), color: 'error' } })
+})
+
+const settingsProps = computed(() => ({
+  selectedLanguage: selectedLanguage.value,
+  showOriginal: showOriginal.value,
+  audioEnabled: audioEnabled.value,
+  selectedVoice: selectedVoice.value,
+  availableVoices: availableVoices.value,
+  participantCount: session.value?.participantCount ?? 0,
+  captionFontSize: uiStore.captionFontSize,
+  languages: languages.value,
+}))
+const settingsListeners = {
+  'update:selectedLanguage': (v) => { selectedLanguage.value = v },
+  'update:showOriginal': (v) => { showOriginal.value = v },
+  'update:audioEnabled': (v) => { audioEnabled.value = v; if (v) tts.unlock() },
+  'update:selectedVoice': (v) => { selectedVoice.value = v },
+  'update:captionFontSize': (v) => uiStore.setCaptionFontSize(v),
+}
+
+async function downloadTranscript() {
+  try {
+    await downloadWith(publicApi, `/api/sessions/${sessionId}/transcript?format=txt&language=${selectedLanguage.value}`,
+      `transcript-${selectedLanguage.value.toLowerCase()}.txt`, { 'X-Participant-Token': participant.value?.joinToken })
+  } catch (e) {
+    snack.value = { show: true, text: apiErrorMessage(e, 'Shkarkimi nuk lejohet'), color: 'error' }
+  }
+}
+
+async function leave() {
+  live.disconnect()
+  tts.clear()
+  browserTts.stop()
+  await participantStore.leaveSession()
+  sessionStore.clearTranscript(sessionId)
   router.push('/student/join')
 }
 
-// Push language/audio/voice preference changes to the backend so TtsOrchestrator
-// knows who currently wants audio in which language (spec section 9).
-watch([selectedLanguage, audioEnabled, selectedVoice], ([lang, audio, voice]) => {
-  const p = participantStore.currentParticipant
-  if (!p || p.sessionId !== sessionId) return
-  participantStore.persistPreferences(sessionId, p.id, { targetLanguage: lang, audioEnabled: audio, voiceCode: voice })
-    .catch(() => {}) // non-fatal: local UI state already reflects the change optimistically
-})
+function rejoin() {
+  const code = session.value?.joinCode
+  participantStore.forget()
+  router.push(code ? `/student/join/${code}` : '/student/join')
+}
 
-onMounted(() => {
-  if (!session.value) { router.push('/student/join'); return }
-  if (!participantStore.currentParticipant || participantStore.currentParticipant.sessionId !== sessionId) {
-    router.push(`/student/join/${session.value.joinCode}`)
+onMounted(async () => {
+  if (!participant.value) {
+    router.replace('/student/join')
     return
   }
-  wsConnect()
+  configStore.load()
+  try {
+    const info = await sessionApi.joinInfo(sessionId)
+    voices.value = info.voices ?? {}
+    sessionStore.upsertLocal({
+      id: info.sessionId, title: info.title, courseId: info.courseId, joinCode: info.joinCode,
+      sourceLanguage: info.sourceLanguage, targetLanguages: info.targetLanguages, status: info.status,
+      accessMode: info.accessMode, maxParticipants: info.maxParticipants, participantCount: info.currentParticipants,
+      studentTranscriptDownloadEnabled: info.studentTranscriptDownloadEnabled,
+    })
+    if (!selectedVoice.value) selectedVoice.value = (voices.value[selectedLanguage.value] ?? [])[0] ?? ''
+    if (['ENDED', 'EXPIRED', 'FAILED'].includes(info.status)) {
+      ended.value = true
+      return
+    }
+  } catch {
+    router.replace('/student/join')
+    return
+  }
+  live.connect()
 })
-onUnmounted(() => wsDisconnect())
 </script>

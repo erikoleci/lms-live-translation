@@ -1,72 +1,75 @@
 package com.tili.livetranslation.websocket;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.tili.livetranslation.domain.LiveSession;
+import com.tili.livetranslation.security.WsTokenService;
+import com.tili.livetranslation.security.WsTokenService.Channel;
+import com.tili.livetranslation.service.ParticipantService;
+import com.tili.livetranslation.service.SessionService;
+import com.tili.livetranslation.websocket.event.EventType;
 import com.tili.livetranslation.websocket.event.WsEvent;
-import io.quarkus.websockets.next.OnClose;
-import io.quarkus.websockets.next.OnOpen;
-import io.quarkus.websockets.next.WebSocket;
-import io.quarkus.websockets.next.WebSocketConnection;
+import io.quarkus.websockets.next.*;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
+import java.util.HashMap;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CopyOnWriteArraySet;
 
 /**
- * WS /ws/admin/live-sessions/{sessionId}
+ * WS /ws/admin/live-sessions/{sessionId}?token=...
  *
- * Read-only monitoring channel for admins: mirrors every event also sent to
- * students, plus provider fallback/error events, so ops staff can watch a
- * session live without joining as a participant.
+ * Read-only monitoring channel for admins (spec 6.2): mirrors every student event plus provider
+ * errors, so ops staff can watch a session live without joining as a participant.
  */
 @WebSocket(path = "/ws/admin/live-sessions/{sessionId}")
 @ApplicationScoped
 public class AdminMonitorSocket {
 
     @Inject
-    WebSocketConnection connection;
-
-    @Inject
     ObjectMapper objectMapper;
 
-    // See StudentSocket for why we store actual WebSocketConnection objects
-    // (captured during onOpen, while the WS context is valid) rather than ids
-    // resolved later via connection.getOpenConnections() -- broadcast() is
-    // called from plain REST-request threads with no active WS context.
-    private final Map<UUID, Set<WebSocketConnection>> sessionConnections = new ConcurrentHashMap<>();
+    @Inject
+    WsTokenService tokens;
+
+    @Inject
+    SessionService sessionService;
+
+    @Inject
+    ParticipantService participantService;
+
+    private final ConnectionRegistry registry = new ConnectionRegistry();
 
     @OnOpen
-    public void onOpen() {
+    public void onOpen(WebSocketConnection connection) {
         UUID sessionId = UUID.fromString(connection.pathParam("sessionId"));
-        sessionConnections
-                .computeIfAbsent(sessionId, id -> new CopyOnWriteArraySet<>())
-                .add(connection);
+        if (tokens.verifyFor(ConnectionRegistry.queryParam(connection, "token"), sessionId, Channel.ADMIN).isEmpty()) {
+            connection.close(new CloseReason(4401, "admin token required")).subscribe().with(v -> {}, e -> {});
+            return;
+        }
+        registry.add(sessionId, connection);
+        LiveSession session = sessionService.getOrThrow(sessionId);
+        Map<String, Object> payload = new HashMap<>(sessionService.statusPayload(session));
+        payload.put("participantCount", participantService.connectedCount(sessionId));
+        ConnectionRegistry.send(connection, ConnectionRegistry.toJson(
+                new WsEvent(EventType.SESSION_STATUS_CHANGED, payload), objectMapper));
     }
 
     @OnClose
-    public void onClose() {
-        UUID sessionId = UUID.fromString(connection.pathParam("sessionId"));
-        Set<WebSocketConnection> conns = sessionConnections.get(sessionId);
-        if (conns != null) {
-            conns.remove(connection);
-            sessionConnections.computeIfPresent(sessionId, (id, remaining) -> remaining.isEmpty() ? null : remaining);
-        }
+    public void onClose(WebSocketConnection connection) {
+        registry.remove(UUID.fromString(connection.pathParam("sessionId")), connection);
+    }
+
+    @OnTextMessage
+    public void onMessage(String message, WebSocketConnection connection) {
+        // read-only channel
     }
 
     public void broadcast(UUID sessionId, WsEvent event) {
-        Set<WebSocketConnection> conns = sessionConnections.get(sessionId);
-        if (conns == null || conns.isEmpty()) return;
-        String json;
-        try {
-            json = objectMapper.writeValueAsString(event);
-        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
-            throw new RuntimeException("Failed to serialize admin monitor event", e);
-        }
-        conns.forEach(c -> {
-            if (c.isOpen()) c.sendTextAndAwait(json);
-        });
+        registry.broadcast(sessionId, event, objectMapper);
+    }
+
+    public java.util.Set<UUID> sessionsWithListeners() {
+        return registry.sessions();
     }
 }

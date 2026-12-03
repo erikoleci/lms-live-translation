@@ -30,3 +30,7 @@ backend/.mvn/
 .idea/
 .env
 .env.local
+backend/target
+backend/data
+data/
+.env.local

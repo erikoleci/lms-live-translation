@@ -44,6 +44,14 @@ public class TranscriptSegment extends PanacheEntityBase {
         return list("sessionId = ?1 order by sequenceNo asc", sessionId);
     }
 
+    public static long maxSequence(UUID sessionId) {
+        Long max = getEntityManager()
+                .createQuery("select max(t.sequenceNo) from TranscriptSegment t where t.sessionId = :sid", Long.class)
+                .setParameter("sid", sessionId)
+                .getSingleResult();
+        return max == null ? 0L : max;
+    }
+
     public static TranscriptSegment findBySessionAndSequence(UUID sessionId, long sequenceNo) {
         return find("sessionId = ?1 and sequenceNo = ?2", sessionId, sequenceNo).firstResult();
     }

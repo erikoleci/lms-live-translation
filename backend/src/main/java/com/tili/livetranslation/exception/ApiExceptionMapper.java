@@ -1,5 +1,7 @@
 package com.tili.livetranslation.exception;
 
+import com.tili.livetranslation.provider.NoProviderAvailableException;
+import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.ext.ExceptionMapper;
@@ -15,28 +17,30 @@ public class ApiExceptionMapper implements ExceptionMapper<RuntimeException> {
 
     @Override
     public Response toResponse(RuntimeException exception) {
-        Response.Status status = switch (exception) {
-            case NotFoundException e -> Response.Status.NOT_FOUND;
-            case InvalidStateTransitionException e -> Response.Status.CONFLICT;
-            case SessionFullException e -> Response.Status.CONFLICT;
-            case ForbiddenException e -> Response.Status.FORBIDDEN;
-            case jakarta.validation.ValidationException e -> Response.Status.BAD_REQUEST;
-            default -> Response.Status.INTERNAL_SERVER_ERROR;
+        int status = switch (exception) {
+            case NotFoundException e -> 404;
+            case InvalidStateTransitionException e -> 409;
+            case SessionFullException e -> 409;
+            case UnauthorizedException e -> 401;
+            case ForbiddenException e -> 403;
+            case io.quarkus.security.UnauthorizedException e -> 401;
+            case io.quarkus.security.ForbiddenException e -> 403;
+            case BadRequestException e -> 400;
+            case jakarta.validation.ValidationException e -> 400;
+            case IllegalArgumentException e -> 400;
+            case NoProviderAvailableException e -> 503;
+            case WebApplicationException e -> e.getResponse().getStatus();
+            default -> 500;
         };
 
-        if (status == Response.Status.INTERNAL_SERVER_ERROR) {
-            // Previously swallowed silently -- every 500 vanished with zero trace
-            // anywhere, making them impossible to diagnose from Render logs.
+        if (status == 500) {
             LOG.error("Unhandled exception mapped to 500", exception);
         }
 
-        String message = status == Response.Status.INTERNAL_SERVER_ERROR
-                ? "Internal server error"
-                : exception.getMessage();
-
+        String message = status == 500 ? "Internal server error" : exception.getMessage();
         return Response.status(status)
                 .type(MediaType.APPLICATION_JSON)
-                .entity(Map.of("error", message, "status", status.getStatusCode()))
+                .entity(Map.of("error", message == null ? "" : message, "status", status))
                 .build();
     }
 }
