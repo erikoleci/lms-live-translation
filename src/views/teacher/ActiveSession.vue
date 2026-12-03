@@ -28,20 +28,22 @@
           <v-btn
             v-if="!sessionStore.micActive"
             size="small" rounded="lg" color="success" variant="flat"
-            :disabled="['ENDED', 'FAILED', 'EXPIRED'].includes(session.status)"
+            :disabled="isTerminal"
             :loading="micLoading"
-            @click="startMic"
+            aria-label="Fillo transmetimin live"
+            @click="startLive"
           >
             <v-icon size="16" :start="!smAndDown">mdi-microphone</v-icon>
-            <span class="d-none d-sm-inline">Start</span>
+            <span class="d-none d-sm-inline">{{ session.status === 'PAUSED' ? 'Vazhdo' : 'Fillo' }}</span>
           </v-btn>
           <v-btn
             v-else
             size="small" rounded="lg" color="error" variant="tonal"
+            aria-label="Mbyll mikrofonin"
             @click="stopMic"
           >
-            <v-icon size="16" :start="!smAndDown">mdi-stop</v-icon>
-            <span class="d-none d-sm-inline">Stop</span>
+            <v-icon size="16" :start="!smAndDown">mdi-microphone-off</v-icon>
+            <span class="d-none d-sm-inline">Mbyll mik.</span>
           </v-btn>
           <ConnectionStatus :status="wsStatus" />
           <v-btn
@@ -66,13 +68,15 @@
               </v-btn>
             </template>
             <v-list density="compact" rounded="lg">
-              <v-list-item prepend-icon="mdi-file-document-outline" title="Export .txt" @click="downloadTranscript('txt')" />
-              <v-list-item prepend-icon="mdi-subtitles-outline" title="Export .srt" @click="downloadTranscript('srt')" />
+              <v-list-item prepend-icon="mdi-file-document-outline" title="Eksporto .txt" @click="downloadTranscript('txt')" />
+              <v-list-item prepend-icon="mdi-subtitles-outline" title="Eksporto .srt" @click="downloadTranscript('srt')" />
+              <v-list-item prepend-icon="mdi-closed-caption-outline" title="Eksporto .vtt" @click="downloadTranscript('vtt')" />
             </v-list>
           </v-menu>
           <v-btn
             :icon="uiStore.darkMode ? 'mdi-weather-sunny' : 'mdi-weather-night'"
             variant="text" size="small"
+            :aria-label="uiStore.darkMode ? 'Temë e çelët' : 'Temë e errët'"
             @click="uiStore.toggleDarkMode()"
           />
         </div>
@@ -92,7 +96,7 @@
         <!-- MIC -->
         <v-card rounded="xl" border flat>
           <v-card-title class="text-body-2 font-weight-bold px-3 pt-3 pb-1">
-            <v-icon start size="16" color="primary">mdi-microphone</v-icon>Microphone
+            <v-icon start size="16" color="primary">mdi-microphone</v-icon>Mikrofoni
           </v-card-title>
           <v-card-text class="px-3 pb-3">
             <!-- Mic indicator -->
@@ -133,24 +137,35 @@
                 v-if="!sessionStore.micActive"
                 color="success" variant="flat" size="large"
                 class="flex-grow-1" prepend-icon="mdi-microphone"
-                :disabled="['ENDED', 'FAILED', 'EXPIRED'].includes(session.status)"
+                :disabled="isTerminal"
                 :loading="micLoading"
-                @click="startMic"
-              >Start</v-btn>
+                @click="startLive"
+              >{{ session.status === 'PAUSED' ? 'Vazhdo' : 'Fillo' }}</v-btn>
               <template v-else>
                 <v-btn
                   :color="sessionStore.isMuted ? 'warning' : 'default'"
                   :variant="sessionStore.isMuted ? 'flat' : 'tonal'"
                   size="large" class="flex-grow-1"
-                  :prepend-icon="sessionStore.isMuted ? 'mdi-microphone-off' : 'mdi-pause'"
-                  @click="sessionStore.toggleMute()"
-                >{{ sessionStore.isMuted ? 'Unmute' : 'Pause' }}</v-btn>
-                <v-btn color="error" variant="tonal" size="large" icon="mdi-stop" @click="stopMic" />
+                  :prepend-icon="sessionStore.isMuted ? 'mdi-microphone-off' : 'mdi-microphone'"
+                  :aria-pressed="sessionStore.isMuted"
+                  @click="toggleMute"
+                >{{ sessionStore.isMuted ? 'Aktivizo zërin' : 'Hesht' }}</v-btn>
+                <v-btn color="error" variant="tonal" size="large" icon="mdi-microphone-off" aria-label="Mbyll mikrofonin" @click="stopMic" />
               </template>
             </div>
-            <v-alert v-if="micError" type="error" density="compact" variant="tonal" rounded="lg" class="mt-2 text-caption">{{ micError }}</v-alert>
-            <v-alert v-if="sttError" type="warning" density="compact" variant="tonal" rounded="lg" class="mt-2 text-caption">
-              {{ sttError }} Captions won't appear until this is resolved — try Chrome or Edge, and check your source language is supported by your browser's speech engine.
+            <div class="d-flex flex-wrap gap-1 mt-2">
+              <v-chip size="x-small" variant="tonal" :color="sttMode === 'server' ? 'primary' : 'teal'" prepend-icon="mdi-text-recognition">
+                STT: {{ sttMode === 'server' ? 'server' : 'shfletues (falas)' }}
+              </v-chip>
+              <v-chip v-if="audio.pipeline.value.recording" size="x-small" variant="tonal" color="error" prepend-icon="mdi-record-rec">Regjistrim</v-chip>
+            </div>
+            <v-alert v-if="audio.silent.value && isLive" type="warning" density="compact" variant="tonal" rounded="lg" class="mt-2 text-caption" icon="mdi-volume-off">
+              Nuk po dëgjohet zë nga mikrofoni. Kontrolloni mikrofonin ose afrohuni më shumë.
+            </v-alert>
+            <v-alert v-if="audio.error.value" type="error" density="compact" variant="tonal" rounded="lg" class="mt-2 text-caption">{{ audio.error.value }}</v-alert>
+            <v-alert v-if="stt.error.value" type="warning" density="compact" variant="tonal" rounded="lg" class="mt-2 text-caption">{{ stt.error.value }}</v-alert>
+            <v-alert v-if="sessionStore.micActive && audioConnection === 'RECONNECTING'" type="info" density="compact" variant="tonal" rounded="lg" class="mt-2 text-caption">
+              Lidhja e audios u ndërpre — po rilidhet automatikisht…
             </v-alert>
           </v-card-text>
         </v-card>
@@ -158,7 +173,7 @@
         <!-- SESSION CONTROLS -->
         <v-card rounded="xl" border flat>
           <v-card-title class="text-body-2 font-weight-bold px-3 pt-3 pb-1">
-            <v-icon start size="16" color="primary">mdi-remote</v-icon>Session
+            <v-icon start size="16" color="primary">mdi-remote</v-icon>Sesioni
           </v-card-title>
           <v-card-text class="px-3 pb-3">
             <SessionControls
@@ -169,7 +184,7 @@
               :loading="actionLoading"
               @start="handleStart" @pause="handlePause"
               @resume="handleResume" @end="handleEnd"
-              @toggle-mic="() => {}"
+
             />
           </v-card-text>
         </v-card>
@@ -182,21 +197,29 @@
           <v-card-text class="px-3 pb-3">
             <v-list density="compact" nav class="pa-0">
               <v-list-item class="px-0">
-                <template #prepend><span class="text-caption text-medium-emphasis mr-2" style="min-width:56px">Source</span></template>
+                <template #prepend><span class="text-caption text-medium-emphasis mr-2" style="min-width:56px">Kursi</span></template>
+                <span class="text-caption font-weight-bold">{{ session.courseName || '—' }}</span>
+              </v-list-item>
+              <v-list-item class="px-0">
+                <template #prepend><span class="text-caption text-medium-emphasis mr-2" style="min-width:56px">Studentë</span></template>
+                <span class="text-caption font-weight-bold">{{ session.participantCount ?? 0 }} / {{ session.maxParticipants }}</span>
+              </v-list-item>
+              <v-list-item class="px-0">
+                <template #prepend><span class="text-caption text-medium-emphasis mr-2" style="min-width:56px">Burimi</span></template>
                 <LanguageBadge :lang="session.sourceLanguage" />
               </v-list-item>
               <v-list-item class="px-0">
-                <template #prepend><span class="text-caption text-medium-emphasis mr-2" style="min-width:56px">Targets</span></template>
+                <template #prepend><span class="text-caption text-medium-emphasis mr-2" style="min-width:56px">Përkthime</span></template>
                 <div class="d-flex gap-1 flex-wrap">
                   <LanguageBadge v-for="l in session.targetLanguages" :key="l" :lang="l" />
                 </div>
               </v-list-item>
               <v-list-item class="px-0">
-                <template #prepend><span class="text-caption text-medium-emphasis mr-2" style="min-width:56px">Duration</span></template>
+                <template #prepend><span class="text-caption text-medium-emphasis mr-2" style="min-width:56px">Kohëzgjatja</span></template>
                 <span class="text-caption font-weight-bold">{{ duration }}</span>
               </v-list-item>
               <v-list-item class="px-0">
-                <template #prepend><span class="text-caption text-medium-emphasis mr-2" style="min-width:56px">Code</span></template>
+                <template #prepend><span class="text-caption text-medium-emphasis mr-2" style="min-width:56px">Kodi</span></template>
                 <v-chip size="small" color="primary" variant="tonal" style="letter-spacing:2px" class="font-weight-bold">{{ session.joinCode }}</v-chip>
               </v-list-item>
             </v-list>
@@ -222,32 +245,32 @@
             dot inline
           />
           <span class="text-caption font-weight-bold text-uppercase" style="letter-spacing:0.6px">
-            {{ isLive ? 'You are speaking…' : 'Your speech will appear here' }}
+            {{ isLive ? 'Po flisni…' : 'Fjalimi juaj do të shfaqet këtu' }}
           </span>
           <v-spacer />
           <LanguageBadge :lang="session.sourceLanguage" />
         </div>
         <p class="text-body-1 font-weight-semibold" :class="isLive ? 'text-primary' : 'text-medium-emphasis'">
-          {{ liveText || (session.status === 'ACTIVE' ? 'Start your microphone to begin transcription…' : 'Start the session first.') }}
+          {{ liveText || (session.status === 'ACTIVE' ? (sessionStore.micActive ? 'Duke dëgjuar…' : 'Hapni mikrofonin për të filluar transkriptimin…') : 'Shtypni “Fillo” për të nisur sesionin.') }}
         </p>
       </v-sheet>
 
       <!-- Transcript toolbar -->
       <v-toolbar flat border="b" density="compact" height="44">
         <v-icon size="15" color="primary" class="ml-3">mdi-text-recognition</v-icon>
-        <v-toolbar-title class="text-body-2 font-weight-bold ml-2">Live Transcript</v-toolbar-title>
+        <v-toolbar-title class="text-body-2 font-weight-bold ml-2">Transkripti Live</v-toolbar-title>
         <v-chip v-if="session.status === 'ACTIVE'" size="x-small" color="success" variant="tonal" class="ml-1">
           <v-badge dot color="success" inline class="mr-1" />LIVE
         </v-chip>
         <v-spacer />
-        <span class="text-caption text-disabled mr-2">{{ segments.length }} segments</span>
+        <span class="text-caption text-disabled mr-2">{{ segments.length }} segmente</span>
         <v-menu>
           <template #activator="{ props: menuProps }">
             <v-btn icon="mdi-download" size="x-small" variant="text" :disabled="!segments.length" v-bind="menuProps" class="mr-1" />
           </template>
           <v-list density="compact" rounded="lg">
-            <v-list-item prepend-icon="mdi-file-document-outline" title="Export .txt" @click="downloadTranscript('txt')" />
-            <v-list-item prepend-icon="mdi-subtitles-outline" title="Export .srt" @click="downloadTranscript('srt')" />
+            <v-list-item prepend-icon="mdi-file-document-outline" title="Eksporto .txt" @click="downloadTranscript('txt')" />
+            <v-list-item prepend-icon="mdi-subtitles-outline" title="Eksporto .srt" @click="downloadTranscript('srt')" />
           </v-list>
         </v-menu>
       </v-toolbar>
@@ -256,7 +279,7 @@
       <v-sheet class="flex-grow-1 overflow-y-auto pa-4 d-flex flex-column gap-4">
         <div v-if="!segments.length" class="d-flex flex-column align-center justify-center flex-grow-1 opacity-60 py-16">
           <v-icon size="48" color="grey-lighten-2">mdi-text-recognition</v-icon>
-          <p class="text-body-2 text-disabled mt-2">Transcript will appear here once the session starts…</p>
+          <p class="text-body-2 text-disabled mt-2">Transkripti do të shfaqet këtu sapo të nisë sesioni…</p>
         </div>
         <v-sheet
           v-for="seg in segments" :key="seg.id"
@@ -281,6 +304,12 @@
           </div>
         </v-sheet>
       </v-sheet>
+
+      <!-- Provider warnings (translation/TTS fallback exhausted) -->
+      <div v-if="warnings.length" class="pa-2 d-flex flex-column gap-1" style="border-top:1px solid rgba(0,0,0,.08)">
+        <v-alert v-for="w in warnings" :key="w.key" type="warning" variant="tonal" density="compact" rounded="lg" closable class="text-caption"
+          @click:close="dismissWarning(w.key)">{{ w.text }}</v-alert>
+      </div>
     </v-main>
 
     <!-- FLOATING QR WINDOW -->
@@ -304,28 +333,32 @@
         <v-sheet ref="qrSheetRef" rounded="lg" border class="pa-2 bg-white">
           <qrcode-vue :value="joinUrl" :size="180" level="H" :margin="2" />
         </v-sheet>
+        <a :href="joinUrl" target="_blank" rel="noopener" class="text-caption text-truncate" style="max-width:220px">{{ joinUrl }}</a>
         <v-chip color="primary" variant="flat" size="large" class="font-weight-bold" style="letter-spacing:4px;font-size:16px">
           {{ session.joinCode }}
         </v-chip>
         <div class="d-flex gap-2">
-          <v-btn size="small" variant="tonal" color="primary" prepend-icon="mdi-content-copy" @click.stop="copyLink">Copy</v-btn>
-          <v-btn size="small" variant="tonal" color="secondary" prepend-icon="mdi-download" @click.stop="downloadQr">Save</v-btn>
+          <v-btn size="small" variant="tonal" color="primary" prepend-icon="mdi-content-copy" @click.stop="copyLink">Kopjo</v-btn>
+          <v-btn size="small" variant="tonal" color="secondary" prepend-icon="mdi-download" @click.stop="downloadQr">Ruaj</v-btn>
         </div>
       </v-card-text>
     </v-card>
 
     <!-- Snackbar -->
     <v-snackbar v-model="snack.show" :color="snack.color" timeout="2500" location="bottom">
-      <v-icon start>mdi-check-circle</v-icon>{{ snack.text }}
+      <v-icon start>{{ snack.color === 'error' ? 'mdi-alert-circle' : 'mdi-check-circle' }}</v-icon>{{ snack.text }}
     </v-snackbar>
 
   </v-layout>
 
   <v-sheet v-else class="d-flex align-center justify-center" style="height:100vh">
     <div class="text-center pa-6">
-      <v-icon size="64" color="grey-lighten-2">mdi-video-off</v-icon>
-      <h2 class="text-h6 mt-4">Session not found</h2>
-      <v-btn to="/teacher" class="mt-4" variant="tonal" rounded="lg">Back to Dashboard</v-btn>
+      <v-progress-circular v-if="loading" indeterminate color="primary" size="48" />
+      <template v-else>
+        <v-icon size="64" color="grey-lighten-2">mdi-video-off</v-icon>
+        <h2 class="text-h6 mt-4">{{ loadError || 'Sesioni nuk u gjet' }}</h2>
+        <v-btn to="/teacher" class="mt-4" variant="tonal" rounded="lg">Kthehu te Dashboard</v-btn>
+      </template>
     </div>
   </v-sheet>
 </template>
@@ -337,11 +370,12 @@ import { useDisplay } from 'vuetify'
 import QrcodeVue from 'qrcode.vue'
 import { useSessionStore } from '../../stores/session.js'
 import { useUiStore } from '../../stores/ui.js'
+import { useConfigStore } from '../../stores/config.js'
 import { useAudio } from '../../composables/useAudio.js'
 import { useBrowserStt } from '../../composables/useBrowserStt.js'
 import { useLiveEvents } from '../../composables/useLiveEvents.js'
 import { sessionApi } from '../../services/sessionApi.js'
-import { apiErrorMessage } from '../../services/api.js'
+import { staffApi, apiErrorMessage, downloadWith } from '../../services/api.js'
 import SessionControls from '../../components/teacher/SessionControls.vue'
 import StatusChip from '../../components/shared/StatusChip.vue'
 import ConnectionStatus from '../../components/shared/ConnectionStatus.vue'
@@ -351,21 +385,38 @@ const route = useRoute()
 const { smAndDown } = useDisplay()
 const sessionStore = useSessionStore()
 const uiStore = useUiStore()
+const configStore = useConfigStore()
 
 const sessionId = route.params.id
-const { requestMic, stopMic: stopMicHw, error: micError } = useAudio()
 const session = computed(() => sessionStore.getSession(sessionId))
-const {
-  start: startStt, stop: stopStt, error: sttError, supported: sttSupported,
-} = useBrowserStt(sessionId, () => session.value?.sourceLanguage)
 const segments = computed(() => sessionStore.getTranscript(sessionId))
+const isTerminal = computed(() => ['ENDED', 'FAILED', 'EXPIRED'].includes(session.value?.status))
+const loading = ref(true)
+const loadError = ref(null)
 const actionLoading = ref(false)
 const micLoading = ref(false)
 const sidebarOpen = ref(true)
+const warnings = ref([])
 
-// Live captions/translations/participant-count/status feed (spec 6.2).
-// Connects to WS /ws/sessions/{sessionId}/student — see useLiveEvents.js.
-const { status: wsStatus, connect: wsConnect, disconnect: wsDisconnect } = useLiveEvents(sessionId)
+// Short-lived token for the teacher WebSocket channels (fetched on every (re)connect).
+async function teacherToken() {
+  return (await sessionApi.wsToken(sessionId)).teacherToken
+}
+
+// Live feed (captions, translations, participant count, status) — spec 6.2
+const live = useLiveEvents(sessionId, teacherToken, {
+  onError: (p) => addWarning(p),
+  onEnded: () => stopAll(),
+})
+const wsStatus = live.status
+
+// Microphone -> teacher-audio WS (server STT and/or recording) — spec 4.2
+const audio = useAudio(sessionId, teacherToken)
+const audioConnection = audio.connection
+// Free STT path: browser speech recognition -> teacher-text WS — used when no server STT is enabled
+const stt = useBrowserStt(sessionId, () => session.value?.sourceLanguage, teacherToken)
+
+const sttMode = computed(() => (audio.pipeline.value.serverStt || configStore.serverStt ? 'server' : 'browser'))
 
 const qrFloat = ref(true)
 const qrMinimized = ref(false)
@@ -376,10 +427,10 @@ const snack = ref({ show: false, text: '', color: 'success' })
 const isLive = computed(() => session.value?.status === 'ACTIVE' && sessionStore.micActive && !sessionStore.isMuted)
 const joinUrl = computed(() => `${window.location.origin}${window.location.pathname}#/student/join/${session.value?.joinCode}`)
 
-// Drag
+// ---------- QR window drag ----------
 let dragOffset = { x: 0, y: 0 }
 function startDrag(e) {
-  if (e.target.closest('button') || e.target.closest('.v-btn')) return
+  if (e.target.closest('button') || e.target.closest('.v-btn') || e.target.closest('a')) return
   dragOffset = { x: e.clientX - qrPos.value.x, y: e.clientY - qrPos.value.y }
   window.addEventListener('mousemove', onDrag)
   window.addEventListener('mouseup', endDrag)
@@ -395,127 +446,158 @@ function startTouchDrag(e) {
 function onTouchDrag(e) { e.preventDefault(); const t = e.touches[0]; qrPos.value = { x: t.clientX - dragOffset.x, y: t.clientY - dragOffset.y } }
 function endTouchDrag() { window.removeEventListener('touchmove', onTouchDrag); window.removeEventListener('touchend', endTouchDrag) }
 
-async function copyLink() { await navigator.clipboard.writeText(joinUrl.value); snack.value = { show: true, text: 'Link copied!', color: 'success' } }
+async function copyLink() {
+  try {
+    await navigator.clipboard.writeText(joinUrl.value)
+    notify('Linku u kopjua!')
+  } catch {
+    notify('Kopjimi nuk u lejua nga shfletuesi', 'error')
+  }
+}
 function downloadQr() {
   const canvas = qrSheetRef.value?.$el?.querySelector('canvas')
   if (!canvas) return
   const a = document.createElement('a'); a.download = `join-${session.value?.joinCode}.png`; a.href = canvas.toDataURL(); a.click()
 }
 
-function msToSrtTime(ms) {
-  const h = Math.floor(ms / 3600000)
-  const m = Math.floor((ms % 3600000) / 60000)
-  const s = Math.floor((ms % 60000) / 1000)
-  const ms2 = ms % 1000
-  return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')},${String(ms2).padStart(3,'0')}`
-}
-
-function downloadTranscript(format = 'txt') {
-  const sess = session.value; const segs = segments.value; if (!segs.length) return
-  let content, filename, mime
-
-  if (format === 'srt') {
-    const lines = []
-    segs.forEach((seg, i) => {
-      lines.push(String(i + 1))
-      lines.push(`${msToSrtTime(seg.startOffsetMs)} --> ${msToSrtTime(seg.endOffsetMs ?? seg.startOffsetMs + 4000)}`)
-      lines.push(seg.originalText)
-      for (const tr of seg.translations ?? []) lines.push(`[${tr.targetLanguage}] ${tr.translatedText}`)
-      lines.push('')
-    })
-    content = lines.join('\n'); filename = `transcript-${sess.joinCode}.srt`; mime = 'text/srt'
-  } else {
-    const lines = [`Session: ${sess.title}`, `Course: ${sess.courseName}`, `Languages: ${sess.sourceLanguage} → ${sess.targetLanguages.join(', ')}`, '─'.repeat(60), '']
-    for (const seg of segs) {
-      const t = Math.floor(seg.startOffsetMs / 1000)
-      lines.push(`[${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}] ${seg.originalText}`)
-      for (const tr of seg.translations ?? []) lines.push(`  [${tr.targetLanguage}] ${tr.translatedText}`)
-      lines.push('')
-    }
-    content = lines.join('\n'); filename = `transcript-${sess.joinCode}.txt`; mime = 'text/plain'
+async function downloadTranscript(format = 'txt') {
+  try {
+    await downloadWith(staffApi, `/api/sessions/${sessionId}/transcript?format=${format}`, `transcript-${session.value?.joinCode}.${format}`)
+    notify(`Transkripti u shkarkua (.${format})`)
+  } catch (e) {
+    notify(apiErrorMessage(e, 'Eksporti dështoi'), 'error')
   }
-
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([content], { type: mime }))
-  a.download = filename; a.click()
-  snack.value = { show: true, text: `Transcript downloaded as .${format}!`, color: 'success' }
 }
 
 function formatTime(ms) {
-  const s = Math.floor(ms / 1000); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
+  const s = Math.floor((ms ?? 0) / 1000)
+  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
 }
+
+function notify(text, color = 'success') { snack.value = { show: true, text, color } }
+
+function addWarning(p) {
+  const key = `${p?.scope}-${p?.targetLanguage ?? p?.language ?? ''}`
+  const text = p?.scope === 'TTS'
+    ? `Audio i përkthyer nuk është i disponueshëm për ${p.language}; caption-et vazhdojnë.`
+    : p?.scope === 'TRANSLATION'
+      ? `Përkthimi në ${p.targetLanguage} është përkohësisht i padisponueshëm (provohet provider-i rezervë).`
+      : (p?.message ?? 'Gabim në provider')
+  if (!warnings.value.find(w => w.key === key)) warnings.value.push({ key, text })
+  setTimeout(() => dismissWarning(key), 15000)
+}
+function dismissWarning(key) { warnings.value = warnings.value.filter(w => w.key !== key) }
 
 const now = ref(Date.now())
 let tickInterval = null
-onMounted(() => { tickInterval = setInterval(() => { now.value = Date.now() }, 1000) })
-onUnmounted(() => clearInterval(tickInterval))
 
 const liveText = computed(() => {
   if (!sessionStore.micActive || sessionStore.isMuted) return ''
-  const all = segments.value; return all.length ? all[all.length - 1].originalText ?? '' : ''
+  const all = segments.value
+  return all.length ? all[all.length - 1].originalText ?? '' : ''
 })
 
 const duration = computed(() => {
   if (!session.value?.startedAt) return '—'
-  const ms = now.value - new Date(session.value.startedAt).getTime()
+  const end = session.value.endedAt ? new Date(session.value.endedAt).getTime() : now.value
+  const ms = end - new Date(session.value.startedAt).getTime()
   return `${Math.floor(ms / 60000)}m ${Math.floor((ms % 60000) / 1000)}s`
 })
 
 const micStatusTextClass = computed(() => !sessionStore.micActive ? 'text-disabled' : sessionStore.isMuted ? 'text-warning' : 'text-success font-weight-bold')
-const micStatusLabel = computed(() => !sessionStore.micActive ? 'Microphone off' : sessionStore.isMuted ? 'Muted' : `Live — ${Math.round(sessionStore.audioLevel)}%`)
+const micStatusLabel = computed(() => !sessionStore.micActive
+  ? 'Mikrofoni i mbyllur'
+  : sessionStore.isMuted ? 'I heshtur' : session.value?.status === 'PAUSED' ? 'Pauzë — audio nuk përpunohet' : `Live — ${Math.round(sessionStore.audioLevel)}%`)
 
-onMounted(() => {
+onMounted(async () => {
+  tickInterval = setInterval(() => { now.value = Date.now() }, 1000)
   sessionStore.setActiveSession(sessionId)
-  if (!sessionStore.getSession(sessionId)) sessionStore.fetchSession(sessionId).catch(() => {})
-  sessionStore.fetchTranscript(sessionId).catch(() => {})
-  // Connect to the live event feed regardless of status: the teacher needs
-  // SESSION_STATUS_CHANGED even before the session goes ACTIVE (e.g. to see
-  // when the backend confirms the transition they just requested).
-  wsConnect()
-})
-onUnmounted(() => { stopMicHw(); stopStt(); wsDisconnect(); sessionStore.setActiveSession(null); endDrag() })
-watch(() => session.value?.status, (s) => {
-  if (s === 'ENDED' || s === 'EXPIRED' || s === 'FAILED') { wsDisconnect(); stopMicHw(); stopStt() }
+  sessionStore.setMuted(false)
+  configStore.load()
+  try {
+    await sessionStore.fetchSession(sessionId)
+    await sessionStore.fetchTranscript(sessionId).catch(() => {})
+    if (session.value?.status === 'CREATED') await changeState('WAITING')
+    live.connect()
+  } catch (e) {
+    loadError.value = e?.response?.status === 403 ? 'Ky sesion i përket një mësuesi tjetër.' : apiErrorMessage(e, 'Sesioni nuk u gjet')
+  } finally {
+    loading.value = false
+  }
 })
 
-async function startMic() {
+onUnmounted(() => {
+  clearInterval(tickInterval)
+  stopMicHardware()
+  live.disconnect()
+  sessionStore.setActiveSession(null)
+  endDrag()
+})
+
+watch(() => session.value?.status, (s) => { if (['ENDED', 'EXPIRED', 'FAILED'].includes(s)) stopAll() })
+
+// Use the browser recognizer only when the backend has no STT provider for this stream.
+watch(() => audio.pipeline.value.serverStt, (server) => {
+  if (server) stt.stop()
+  else if (sessionStore.micActive && session.value?.status === 'ACTIVE' && !sessionStore.isMuted && !stt.listening.value) stt.start()
+})
+
+async function startLive() {
   micLoading.value = true
-  const ok = await requestMic()
-  if (ok) {
-    startStt()
-    // Opening the mic IS starting the session now -- no separate manual
-    // Start click needed. Only transition if not already active/ended, so
-    // resuming after a pause doesn't error on an invalid transition.
-    if (session.value && !['ACTIVE', 'ENDED', 'EXPIRED', 'FAILED'].includes(session.value.status)) {
-      await changeState('ACTIVE')
-    }
+  try {
+    const ok = await audio.start()
+    if (!ok) return
+    if (['CREATED', 'WAITING', 'PAUSED'].includes(session.value?.status)) await changeState('ACTIVE')
+    if (session.value?.status === 'ACTIVE' && !configStore.serverStt) stt.start()
+  } finally {
+    micLoading.value = false
   }
-  micLoading.value = false
 }
+
+function stopMicHardware() {
+  audio.stop()
+  stt.stop()
+}
+
+/** Closing the mic does not end the session; use "Përfundo" for that. */
 function stopMic() {
-  stopMicHw()
-  stopStt()
-  sessionStore.setMicActive(false)
-  sessionStore.setAudioLevel(0)
-  // Closing the mic ends the session -- mirrors startMic's auto-start.
-  if (session.value && !['ENDED', 'EXPIRED', 'FAILED'].includes(session.value.status)) {
-    changeState('ENDED')
-  }
+  stopMicHardware()
+  notify('Mikrofoni u mbyll. Sesioni mbetet i hapur.', 'info')
+}
+
+function stopAll() {
+  stopMicHardware()
+}
+
+function toggleMute() {
+  sessionStore.toggleMute()
+  if (sessionStore.isMuted) stt.pause()
+  else if (session.value?.status === 'ACTIVE' && sttMode.value === 'browser') stt.resume()
 }
 
 async function changeState(newState) {
   actionLoading.value = true
   try {
-    const updated = await sessionApi.changeState(sessionId, newState)
-    sessionStore.updateSessionStatus(sessionId, updated.status)
+    await sessionStore.changeSessionState(sessionId, newState)
+    return true
   } catch (e) {
-    snack.value = { show: true, text: apiErrorMessage(e, 'Could not update session state.'), color: 'error' }
+    notify(apiErrorMessage(e, 'Gjendja e sesionit nuk u ndryshua.'), 'error')
+    return false
   } finally {
     actionLoading.value = false
   }
 }
 
-async function handleStart() { await changeState('ACTIVE') }
-async function handlePause() { await changeState('PAUSED') }
-async function handleResume() { await changeState('ACTIVE') }
-async function handleEnd() { stopMicHw(); stopStt(); await changeState('ENDED') }
+async function handleStart() { await startLive() }
+async function handlePause() {
+  if (await changeState('PAUSED')) stt.pause()
+}
+async function handleResume() {
+  if (!sessionStore.micActive) return startLive()
+  if (await changeState('ACTIVE') && sttMode.value === 'browser' && !sessionStore.isMuted) stt.resume()
+}
+async function handleEnd() {
+  stopMicHardware()
+  if (await changeState('ENDED')) notify('Sesioni përfundoi. Transkripti u finalizua.')
+}
 </script>

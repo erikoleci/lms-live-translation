@@ -75,17 +75,18 @@ public class RecordingService {
             long size = storage.size(wavKey);
             QuarkusTransaction.requiringNew().run(() -> {
                 AudioRecording rec = AudioRecording.findBySession(sessionId);
-                if (rec == null) {
+                boolean isNew = rec == null;
+                if (isNew) {
                     rec = new AudioRecording();
                     rec.sessionId = sessionId;
                     rec.retentionUntil = Instant.now().plus(settings.recordingRetentionDays(), ChronoUnit.DAYS);
-                    rec.persist();
                 }
                 rec.filePath = wavKey;
                 rec.format = "wav";
                 rec.sampleRateHz = sampleRate;
                 rec.durationMs = duration;
                 rec.sizeBytes = size;
+                if (isNew) rec.persist();
             });
         } catch (Exception e) {
             LOG.warnf("Could not finalize recording for %s: %s", sessionId, e.getMessage());

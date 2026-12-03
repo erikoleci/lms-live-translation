@@ -109,19 +109,20 @@ public class TranscriptService {
 
         OpenUtterance open = st.open.get(key);
         TranscriptSegment seg = open == null ? null : TranscriptSegment.findById(open.segmentId());
-        if (seg == null) {
+        boolean isNew = seg == null;
+        if (isNew) {
             if (st.lastSequence < 0) st.lastSequence = TranscriptSegment.maxSequence(sessionId);
             seg = new TranscriptSegment();
             seg.sessionId = sessionId;
             seg.sequenceNo = ++st.lastSequence;
             seg.startOffsetMs = startOffsetMs != null ? startOffsetMs : nowOffset;
-            seg.persist();
         }
         seg.sourceLanguage = lang;
         seg.originalText = text;
         seg.isFinal = isFinal;
         seg.confidence = confidence;
         seg.endOffsetMs = endOffsetMs != null ? endOffsetMs : Math.max(nowOffset, seg.startOffsetMs);
+        if (isNew) seg.persist();
 
         if (isFinal) st.open.remove(key);
         else st.open.put(key, new OpenUtterance(seg.id, seg.sequenceNo, text));

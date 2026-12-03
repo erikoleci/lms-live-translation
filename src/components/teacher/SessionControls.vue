@@ -1,49 +1,50 @@
 <template>
   <div class="session-controls">
     <div class="d-flex flex-column gap-2">
-      <v-alert
-        v-if="status === 'WAITING' || status === 'CREATED'"
-        type="info" variant="tonal" rounded="lg" density="compact"
-        icon="mdi-microphone"
-      >Open the microphone above to start the session.</v-alert>
+      <template v-if="status === 'WAITING' || status === 'CREATED'">
+        <v-alert type="info" variant="tonal" rounded="lg" density="compact" icon="mdi-qrcode">
+          Studentët mund të hyjnë me QR. Shtypni “Fillo” kur të jeni gati.
+        </v-alert>
+        <v-btn color="success" variant="flat" prepend-icon="mdi-play" :loading="loading" @click="emit('start')">Fillo sesionin</v-btn>
+      </template>
 
       <div v-if="status === 'ACTIVE' || status === 'PAUSED'" class="d-flex gap-2">
         <v-btn
           v-if="status === 'ACTIVE'"
           color="warning" variant="flat" class="flex-grow-1"
           prepend-icon="mdi-pause" :loading="loading" @click="emit('pause')"
-        >Pause</v-btn>
+        >Pauzë</v-btn>
         <v-btn
           v-if="status === 'PAUSED'"
           color="success" variant="flat" class="flex-grow-1"
           prepend-icon="mdi-play" :loading="loading" @click="emit('resume')"
-        >Resume</v-btn>
+        >Vazhdo</v-btn>
         <v-btn
           color="error" variant="tonal" class="flex-grow-1"
           prepend-icon="mdi-stop" :loading="loading" @click="confirmEnd = true"
-        >End</v-btn>
+        >Përfundo</v-btn>
       </div>
 
       <v-chip
-        v-if="status === 'ENDED'"
-        color="default" variant="tonal" block
+        v-if="['ENDED', 'EXPIRED', 'FAILED'].includes(status)"
+        color="default" variant="tonal"
         prepend-icon="mdi-check-circle" class="justify-center"
-      >Session Ended</v-chip>
+      >Sesioni ka përfunduar</v-chip>
     </div>
 
     <v-dialog v-model="confirmEnd" max-width="400">
       <v-card rounded="xl">
         <v-card-title class="pt-6 px-6">
           <v-icon color="error" class="mr-2">mdi-alert</v-icon>
-          End Session?
+          Të përfundohet sesioni?
         </v-card-title>
         <v-card-text class="px-6">
-          This will close the session for all <strong>{{ participantCount }}</strong> connected students. Transcripts will be finalized.
+          Sesioni do të mbyllet për të <strong>{{ participantCount ?? 0 }}</strong> studentët e lidhur dhe transkripti do të finalizohet.
         </v-card-text>
         <v-card-actions class="px-6 pb-6 gap-2">
           <v-spacer />
-          <v-btn variant="text" @click="confirmEnd = false">Cancel</v-btn>
-          <v-btn color="error" variant="flat" @click="() => { confirmEnd = false; emit('end') }">End Session</v-btn>
+          <v-btn variant="text" @click="confirmEnd = false">Anulo</v-btn>
+          <v-btn color="error" variant="flat" @click="() => { confirmEnd = false; emit('end') }">Përfundo</v-btn>
         </v-card-actions>
       </v-card>
     </v-dialog>
@@ -61,6 +62,6 @@ defineProps({
   participantCount: Number,
 })
 
-const emit = defineEmits(['start', 'pause', 'resume', 'end', 'toggleMic'])
+const emit = defineEmits(['start', 'pause', 'resume', 'end'])
 const confirmEnd = ref(false)
 </script>
