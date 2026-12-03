@@ -32,4 +32,13 @@ public class TranslationSegment extends PanacheEntityBase {
     public static List<TranslationSegment> findByTranscriptSegment(UUID transcriptSegmentId) {
         return list("transcriptSegmentId", transcriptSegmentId);
     }
+
+    public static TranslationSegment findFor(UUID transcriptSegmentId, String targetLanguage) {
+        return find("transcriptSegmentId = ?1 and targetLanguage = ?2", transcriptSegmentId, targetLanguage).firstResult();
+    }
+
+    public static List<TranslationSegment> findBySegments(java.util.Collection<UUID> segmentIds) {
+        if (segmentIds.isEmpty()) return List.of();
+        return list("transcriptSegmentId in ?1", segmentIds);
+    }
 }

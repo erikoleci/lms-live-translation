@@ -45,6 +45,13 @@ public class ProviderConfig extends PanacheEntityBase {
     @Column(name = "fallback_provider_code")
     public String fallbackProviderCode;
 
+    @Column(name = "display_name")
+    public String displayName;
+
+    /** Base URL for self-hosted/local workers (LibreTranslate, faster-whisper, Piper). */
+    @Column(name = "endpoint_url")
+    public String endpointUrl;
+
     @Column(name = "created_at", nullable = false)
     public Instant createdAt = Instant.now();
 
@@ -53,5 +60,9 @@ public class ProviderConfig extends PanacheEntityBase {
 
     public static List<ProviderConfig> findEnabledByType(ProviderType type) {
         return list("providerType = ?1 and enabled = true order by priority asc", type);
+    }
+
+    public static ProviderConfig findByCode(String providerCode, ProviderType type) {
+        return find("providerCode = ?1 and providerType = ?2", providerCode, type).firstResult();
     }
 }

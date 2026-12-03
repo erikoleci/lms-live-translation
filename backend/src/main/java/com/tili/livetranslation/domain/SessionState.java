@@ -18,8 +18,8 @@ public enum SessionState {
         return switch (this) {
             case CREATED -> target == WAITING || target == ACTIVE || target == FAILED || target == EXPIRED;
             case WAITING -> target == ACTIVE || target == FAILED || target == EXPIRED;
-            case ACTIVE -> target == PAUSED || target == ENDED || target == FAILED;
-            case PAUSED -> target == ACTIVE || target == ENDED || target == FAILED;
+            case ACTIVE -> target == PAUSED || target == ENDED || target == FAILED || target == EXPIRED;
+            case PAUSED -> target == ACTIVE || target == ENDED || target == FAILED || target == EXPIRED;
             case ENDED, FAILED, EXPIRED -> false; // terminal states
         };
     }

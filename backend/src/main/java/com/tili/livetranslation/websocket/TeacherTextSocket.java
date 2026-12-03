@@ -2,76 +2,77 @@ package com.tili.livetranslation.websocket;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.tili.livetranslation.domain.LiveSession;
-import com.tili.livetranslation.service.SessionService;
+import com.tili.livetranslation.security.WsTokenService;
+import com.tili.livetranslation.security.WsTokenService.Channel;
 import com.tili.livetranslation.service.TranscriptService;
-import io.quarkus.websockets.next.OnClose;
-import io.quarkus.websockets.next.OnTextMessage;
-import io.quarkus.websockets.next.WebSocket;
-import io.quarkus.websockets.next.WebSocketConnection;
+import io.quarkus.websockets.next.*;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import org.jboss.logging.Logger;
 
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * WS /ws/sessions/{sessionId}/teacher-text
+ * WS /ws/sessions/{sessionId}/teacher-text?token=...
  *
- * FREE-TESTING PATH: accepts already-recognized text from the teacher's
- * browser (Web Speech API, see the frontend's useBrowserStt.js) instead of
- * raw audio. This skips the backend STT provider entirely — useful for
- * testing the full transcript -> translation -> caption pipeline with zero
- * vendor cost/setup. Runs through the exact same TranscriptService as the
- * real STT path (TeacherAudioSocket), so translation/broadcast/persistence
- * behave identically either way.
+ * Free MVP STT path: the teacher's browser (Web Speech API) recognizes speech locally and sends
+ * the text here; it then follows exactly the same transcript -> translation -> TTS -> broadcast
+ * pipeline as server-side STT.
  *
- * Expected message shape (JSON):
- *   {"text": "...", "isFinal": true, "sourceLanguage": "IT", "confidence": 0.9}
- *
- * sourceLanguage is optional; falls back to the session's configured
- * sourceLanguage if omitted.
+ * Message: {"utteranceId":"r3-1","text":"...","isFinal":true,"sourceLanguage":"IT","confidence":0.9}
  */
 @WebSocket(path = "/ws/sessions/{sessionId}/teacher-text")
 @ApplicationScoped
 public class TeacherTextSocket {
 
-    @Inject
-    WebSocketConnection connection;
+    private static final Logger LOG = Logger.getLogger(TeacherTextSocket.class);
 
     @Inject
     TranscriptService transcriptService;
 
     @Inject
-    SessionService sessionService;
+    WsTokenService tokens;
 
-    private final ObjectMapper mapper = new ObjectMapper();
+    @Inject
+    ObjectMapper mapper;
+
+    private final Set<String> authorized = ConcurrentHashMap.newKeySet();
+
+    @OnOpen
+    public void onOpen(WebSocketConnection connection) {
+        UUID sessionId = UUID.fromString(connection.pathParam("sessionId"));
+        if (tokens.verifyFor(ConnectionRegistry.queryParam(connection, "token"), sessionId, Channel.TEACHER).isEmpty()) {
+            connection.close(new CloseReason(4401, "teacher token required")).subscribe().with(v -> {}, e -> {});
+            return;
+        }
+        authorized.add(connection.id());
+    }
 
     @OnTextMessage
-    public void onMessage(String json) {
+    public void onMessage(String json, WebSocketConnection connection) {
+        if (!authorized.contains(connection.id())) return;
         UUID sessionId = UUID.fromString(connection.pathParam("sessionId"));
-        LiveSession session = sessionService.getOrThrow(sessionId);
-
         try {
             JsonNode node = mapper.readTree(json);
             String text = node.path("text").asText("");
             if (text.isBlank()) return;
-            boolean isFinal = node.path("isFinal").asBoolean(false);
-            String sourceLanguage = node.hasNonNull("sourceLanguage")
-                    ? node.get("sourceLanguage").asText()
-                    : session.sourceLanguage;
-            Float confidence = node.hasNonNull("confidence")
-                    ? (float) node.get("confidence").asDouble()
-                    : null;
-
-            transcriptService.recordSegment(sessionId, sourceLanguage, text, isFinal, confidence, null, null);
+            transcriptService.recordSegment(sessionId,
+                    node.hasNonNull("utteranceId") ? node.get("utteranceId").asText() : null,
+                    node.hasNonNull("sourceLanguage") ? node.get("sourceLanguage").asText() : null,
+                    text,
+                    node.path("isFinal").asBoolean(false),
+                    node.hasNonNull("confidence") && node.get("confidence").asDouble() > 0
+                            ? (float) node.get("confidence").asDouble() : null,
+                    null, null);
         } catch (Exception e) {
-            // Malformed message from the browser; ignore rather than tear down the socket.
+            LOG.debugf("Ignoring malformed teacher-text message: %s", e.getMessage());
         }
     }
 
     @OnClose
-    public void onClose() {
-        UUID sessionId = UUID.fromString(connection.pathParam("sessionId"));
-        transcriptService.resetSequenceCounter(sessionId);
+    public void onClose(WebSocketConnection connection) {
+        authorized.remove(connection.id());
     }
 }

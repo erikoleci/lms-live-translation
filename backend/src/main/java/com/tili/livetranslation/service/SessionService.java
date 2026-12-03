@@ -6,15 +6,16 @@ import com.tili.livetranslation.exception.*;
 import com.tili.livetranslation.websocket.event.EventType;
 import com.tili.livetranslation.websocket.event.WsEvent;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
+import jakarta.validation.ValidationException;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.List;
-import java.util.UUID;
+import java.util.*;
 
 @ApplicationScoped
 public class SessionService {
@@ -22,32 +23,44 @@ public class SessionService {
     private static final String JOIN_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O/1/I
     private static final SecureRandom RANDOM = new SecureRandom();
 
-    @ConfigProperty(name = "zana.session.default-max-participants")
-    int defaultMaxParticipants;
+    @ConfigProperty(name = "zana.session.default-expiry-minutes-inactive", defaultValue = "120")
+    int inactivityMinutes;
 
     @Inject
     SessionBroadcastService broadcastService;
 
     @Inject
-    QrCodeService qrCodeService;
+    AdminSettingsService settings;
+
+    @Inject
+    Event<SessionStateChanged> stateChangedEvent;
 
     @Transactional
     public LiveSession createSession(String teacherId, CreateSessionRequest req) {
+        String source = req.sourceLanguage().toUpperCase();
+        if (!settings.enabledSourceLanguages().contains(source)) {
+            throw new ValidationException("Source language " + source + " is not enabled by the administrator.");
+        }
+        List<String> targets = normalizeTargets(req.targetLanguages());
+
         LiveSession session = new LiveSession();
-        session.title = req.title();
+        session.title = req.title().trim();
         session.teacherId = teacherId;
         session.courseId = req.courseId();
-        session.sourceLanguage = req.sourceLanguage();
+        session.sourceLanguage = source;
         session.autoDetectSource = req.autoDetectSource();
-        session.targetLanguages = String.join(",", req.targetLanguages());
-        session.accessMode = req.accessMode() != null
-                ? AccessMode.valueOf(req.accessMode())
-                : AccessMode.OPEN;
-        session.recordingEnabled = Boolean.TRUE.equals(req.recordingEnabled());
-        session.studentTranscriptDownloadEnabled = Boolean.TRUE.equals(req.studentTranscriptDownloadEnabled());
-        session.maxParticipants = req.maxParticipants() != null ? req.maxParticipants() : defaultMaxParticipants;
+        session.targetLanguages = String.join(",", targets);
+        session.accessMode = req.accessMode() != null ? AccessMode.valueOf(req.accessMode().toUpperCase()) : AccessMode.OPEN;
+        session.recordingEnabled = Boolean.TRUE.equals(req.recordingEnabled()) && settings.allowRecording();
+        session.studentTranscriptDownloadEnabled = Boolean.TRUE.equals(req.studentTranscriptDownloadEnabled())
+                && settings.allowTranscriptExport();
+        session.transcriptStorageEnabled = !Boolean.FALSE.equals(req.transcriptStorageEnabled()) && settings.storeTranscripts();
+        int cap = settings.maxParticipantsPerSession();
+        session.maxParticipants = Math.min(req.maxParticipants() != null && req.maxParticipants() > 0
+                ? req.maxParticipants() : cap, cap);
         session.status = SessionState.CREATED;
         session.joinCode = generateUniqueJoinCode();
+        session.expiresAt = Instant.now().plus(inactivityMinutes, ChronoUnit.MINUTES);
         session.persist();
         return session;
     }
@@ -61,61 +74,100 @@ public class SessionService {
         return session;
     }
 
+    @Transactional
     public LiveSession getByJoinCodeOrThrow(String joinCode) {
-        LiveSession session = LiveSession.findByJoinCode(joinCode);
+        LiveSession session = LiveSession.findByJoinCode(joinCode.trim().toUpperCase());
         if (session == null) {
             throw new NotFoundException("No session for join code: " + joinCode);
         }
         return session;
     }
 
+    /** Spec 6.1: update configurable session fields before or during the session. */
     @Transactional
     public LiveSession updateSession(UUID sessionId, SessionUpdateRequest req) {
         LiveSession session = getOrThrow(sessionId);
-        if (req.title() != null) session.title = req.title();
-        if (req.targetLanguages() != null) session.targetLanguages = String.join(",", req.targetLanguages());
-        if (req.accessMode() != null) session.accessMode = AccessMode.valueOf(req.accessMode());
-        if (req.recordingEnabled() != null) session.recordingEnabled = req.recordingEnabled();
-        if (req.studentTranscriptDownloadEnabled() != null) {
-            session.studentTranscriptDownloadEnabled = req.studentTranscriptDownloadEnabled();
+        if (session.isTerminal()) {
+            throw new InvalidStateTransitionException("Session already " + session.status + "; it can no longer be changed.");
         }
-        if (req.maxParticipants() != null) session.maxParticipants = req.maxParticipants();
+        if (req.title() != null && !req.title().isBlank()) session.title = req.title().trim();
+        if (req.targetLanguages() != null) session.targetLanguages = String.join(",", normalizeTargets(req.targetLanguages()));
+        if (req.sourceLanguage() != null) {
+            String source = req.sourceLanguage().toUpperCase();
+            if (!settings.enabledSourceLanguages().contains(source)) {
+                throw new ValidationException("Source language " + source + " is not enabled.");
+            }
+            session.sourceLanguage = source;
+        }
+        if (req.autoDetectSource() != null) session.autoDetectSource = req.autoDetectSource();
+        if (req.accessMode() != null) session.accessMode = AccessMode.valueOf(req.accessMode().toUpperCase());
+        if (req.recordingEnabled() != null) session.recordingEnabled = req.recordingEnabled() && settings.allowRecording();
+        if (req.studentTranscriptDownloadEnabled() != null) {
+            session.studentTranscriptDownloadEnabled = req.studentTranscriptDownloadEnabled() && settings.allowTranscriptExport();
+        }
+        if (req.transcriptStorageEnabled() != null) {
+            session.transcriptStorageEnabled = req.transcriptStorageEnabled() && settings.storeTranscripts();
+        }
+        if (req.maxParticipants() != null && req.maxParticipants() > 0) {
+            session.maxParticipants = Math.min(req.maxParticipants(), settings.maxParticipantsPerSession());
+        }
+        broadcastService.broadcastToSession(sessionId, new WsEvent(EventType.SESSION_STATUS_CHANGED, statusPayload(session)));
         return session;
     }
 
     @Transactional
     public void deleteSession(UUID sessionId) {
         LiveSession session = getOrThrow(sessionId);
-        if (session.status == SessionState.ACTIVE) {
-            throw new InvalidStateTransitionException("Cannot delete an active session; end it first.");
+        if (session.status == SessionState.ACTIVE || session.status == SessionState.PAUSED) {
+            throw new InvalidStateTransitionException("Cannot delete a running session; end it first.");
+        }
+        SessionState previous = session.status;
+        if (!session.isTerminal()) {
+            session.status = SessionState.ENDED;
+            stateChangedEvent.fire(new SessionStateChanged(sessionId, previous, SessionState.ENDED));
         }
         session.delete();
     }
 
     /**
-     * Applies a validated state transition and broadcasts SESSION_STATUS_CHANGED
-     * to every connected channel (spec section 6.2).
+     * Validated state transition (spec 6.1 PATCH /state) + SESSION_STATUS_CHANGED broadcast (spec 6.2)
+     * + CDI event so the audio pipeline, transcript finalizer and sockets can react.
      */
     @Transactional
     public LiveSession changeState(UUID sessionId, SessionState target) {
         LiveSession session = getOrThrow(sessionId);
+        if (session.status == target) return session; // idempotent
         if (!session.status.canTransitionTo(target)) {
             throw new InvalidStateTransitionException(
                     "Cannot transition session from " + session.status + " to " + target);
         }
+        SessionState previous = session.status;
         session.status = target;
         Instant now = Instant.now();
         switch (target) {
             case ACTIVE -> {
                 if (session.startedAt == null) session.startedAt = now;
+                session.lastActivityAt = now;
+                session.expiresAt = null;
             }
             case ENDED, FAILED, EXPIRED -> session.endedAt = now;
             default -> { /* no timestamp side effect */ }
         }
-
-        broadcastService.broadcastToSession(sessionId, new WsEvent(EventType.SESSION_STATUS_CHANGED,
-                java.util.Map.of("status", target.name())));
+        broadcastService.broadcastToSession(sessionId, new WsEvent(EventType.SESSION_STATUS_CHANGED, statusPayload(session)));
+        stateChangedEvent.fire(new SessionStateChanged(sessionId, previous, target));
         return session;
+    }
+
+    public Map<String, Object> statusPayload(LiveSession session) {
+        Map<String, Object> p = new HashMap<>();
+        p.put("status", session.status.name());
+        p.put("title", session.title);
+        p.put("sourceLanguage", session.sourceLanguage);
+        p.put("targetLanguages", session.targetLanguageList());
+        p.put("startedAt", session.startedAt == null ? null : session.startedAt.toString());
+        p.put("endedAt", session.endedAt == null ? null : session.endedAt.toString());
+        p.put("studentTranscriptDownloadEnabled", session.studentTranscriptDownloadEnabled);
+        return p;
     }
 
     @Transactional
@@ -123,17 +175,16 @@ public class SessionService {
         return LiveParticipant.countActiveBySession(sessionId);
     }
 
-    /** Scheduled by SessionExpiryScheduler: expires stale CREATED/WAITING sessions. */
-    @Transactional
-    public void expireInactiveSessions(int inactivityMinutes) {
-        Instant cutoff = Instant.now().minus(inactivityMinutes, ChronoUnit.MINUTES);
-        List<LiveSession> stale = LiveSession.findActiveExpirable(cutoff);
-        for (LiveSession s : stale) {
-            s.status = SessionState.EXPIRED;
-            s.endedAt = Instant.now();
-            broadcastService.broadcastToSession(s.id, new WsEvent(EventType.SESSION_STATUS_CHANGED,
-                java.util.Map.of("status", "EXPIRED")));
+    private List<String> normalizeTargets(List<String> requested) {
+        if (requested == null || requested.isEmpty()) {
+            throw new ValidationException("Select at least one target language.");
         }
+        Set<String> enabled = settings.enabledTargetLanguages();
+        List<String> out = requested.stream().map(String::toUpperCase).distinct().toList();
+        for (String l : out) {
+            if (!enabled.contains(l)) throw new ValidationException("Target language " + l + " is not enabled.");
+        }
+        return out;
     }
 
     private String generateUniqueJoinCode() {
