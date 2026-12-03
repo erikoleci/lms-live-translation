@@ -80,20 +80,42 @@
 
         </v-list>
 
-        <!-- Footer workspace -->
+        <!-- Footer: LMS identity (dev mode until Keycloak SSO is connected) -->
         <template #append>
           <v-divider />
           <div class="pa-3">
-            <v-sheet rounded="xl" color="primary" class="pa-3 d-flex align-center gap-2">
-              <v-icon color="white" size="16">mdi-domain</v-icon>
-              <span class="text-caption font-weight-bold text-white text-truncate">
-                {{ workspaceStore.activeWorkspace?.name ?? 'Demo Workspace' }}
-              </span>
+            <v-sheet rounded="xl" color="primary" class="pa-3 d-flex align-center gap-2 cursor-pointer"
+              role="button" tabindex="0" aria-label="Ndrysho përdoruesin"
+              @click="identityDialog = true" @keydown.enter="identityDialog = true">
+              <v-icon color="white" size="16">mdi-account-circle</v-icon>
+              <div class="text-truncate">
+                <div class="text-caption font-weight-bold text-white text-truncate">{{ identity.user }}</div>
+                <div class="text-white" style="font-size:10px; opacity:.8">{{ identity.roles.join(', ') }}</div>
+              </div>
+              <v-spacer />
+              <v-icon color="white" size="14">mdi-pencil</v-icon>
             </v-sheet>
           </div>
         </template>
       </v-navigation-drawer>
     </template>
+
+    <v-dialog v-model="identityDialog" max-width="400">
+      <v-card rounded="xl">
+        <v-card-title class="pt-5 px-6">Përdoruesi i LMS</v-card-title>
+        <v-card-text class="px-6">
+          <p class="text-caption text-medium-emphasis mb-3">
+            Pa SSO (Keycloak), backend-i e identifikon mësuesin/adminin me këtë ID. Sesionet i përkasin këtij përdoruesi.
+          </p>
+          <v-text-field v-model="identityForm.user" label="ID e përdoruesit" />
+          <v-select v-model="identityForm.roles" :items="['teacher', 'admin']" multiple chips label="Rolet" />
+        </v-card-text>
+        <v-card-actions class="px-6 pb-5"><v-spacer />
+          <v-btn variant="text" @click="identityDialog = false">Anulo</v-btn>
+          <v-btn color="primary" variant="flat" @click="saveIdentity">Ruaj</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
 
     <!-- MAIN CONTENT -->
     <v-main>
@@ -112,10 +134,19 @@ import { ref, computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import { useUiStore } from './stores/ui.js'
-import { useWorkspaceStore } from './stores/workspace.js'
+import { staffIdentity, setStaffIdentity } from './services/identity.js'
 
 const uiStore = useUiStore()
-const workspaceStore = useWorkspaceStore()
+const identity = ref(staffIdentity())
+const identityDialog = ref(false)
+const identityForm = ref({ ...identity.value })
+function saveIdentity() {
+  const roles = identityForm.value.roles.length ? identityForm.value.roles : ['teacher']
+  setStaffIdentity({ user: identityForm.value.user.trim() || 'teacher-demo', roles })
+  identity.value = staffIdentity()
+  identityDialog.value = false
+  window.location.reload()
+}
 const route = useRoute()
 const { lgAndUp } = useDisplay()
 
@@ -135,8 +166,9 @@ const studentNav = [
 ]
 const adminNav = [
   { to: '/admin', icon: 'mdi-chart-line', label: 'Përmbledhje' },
-  { to: '/admin/workspaces', icon: 'mdi-domain', label: 'Workspaces' },
   { to: '/admin/stats', icon: 'mdi-chart-bar', label: 'Statistika' },
   { to: '/admin/providers', icon: 'mdi-server-network', label: 'Providers' },
+  { to: '/admin/settings', icon: 'mdi-tune', label: 'Cilësimet' },
+  { to: '/admin/workspaces', icon: 'mdi-domain', label: 'Kurse' },
 ]
 </script>

@@ -15,6 +15,10 @@
       </v-btn>
     </div>
 
+    <v-alert v-if="loadError" type="error" variant="tonal" rounded="xl" class="mb-6" closable>
+      Nuk u lidh me serverin: {{ loadError }}
+    </v-alert>
+
     <!-- Stats cards -->
     <v-row class="mb-6">
       <v-col v-for="stat in stats" :key="stat.label" cols="6" sm="3">
@@ -95,24 +99,27 @@ import { useSessionStore } from '../../stores/session.js'
 import { useWorkspaceStore } from '../../stores/workspace.js'
 import SessionCard from '../../components/teacher/SessionCard.vue'
 import CreateSessionModal from '../../components/teacher/CreateSessionModal.vue'
+import { apiErrorMessage } from '../../services/api.js'
 
 const sessionStore = useSessionStore()
 const workspaceStore = useWorkspaceStore()
 const router = useRouter()
 const showCreate = ref(false)
 
-// Loads this teacher's sessions from the backend on every dashboard visit;
-// the persisted local copy is just a cache used until this resolves.
-onMounted(() => { sessionStore.fetchSessions().catch(() => {}) })
+const loadError = ref('')
+onMounted(() => {
+  sessionStore.fetchSessions().then(() => { loadError.value = '' })
+    .catch((e) => { loadError.value = apiErrorMessage(e) })
+})
 
 const pendingSessions = computed(() => sessionStore.sessions.filter(s => ['CREATED', 'WAITING'].includes(s.status)))
 const activeSessions = computed(() => sessionStore.sessions.filter(s => ['ACTIVE', 'PAUSED'].includes(s.status)))
-const endedSessions = computed(() => sessionStore.sessions.filter(s => ['ENDED', 'EXPIRED'].includes(s.status)))
+const endedSessions = computed(() => sessionStore.sessions.filter(s => ['ENDED', 'EXPIRED', 'FAILED'].includes(s.status)))
 
 const stats = computed(() => [
   { label: 'Gjithsej Sesione', value: sessionStore.sessions.length, icon: 'mdi-video-wireless', color: 'primary' },
   { label: 'Aktive Tani', value: activeSessions.value.filter(s => s.status === 'ACTIVE').length, icon: 'mdi-broadcast', color: 'success' },
-  { label: 'Studentë Total', value: sessionStore.sessions.reduce((a, s) => a + s.participantCount, 0), icon: 'mdi-account-group', color: 'blue' },
+  { label: 'Studentë të lidhur', value: sessionStore.sessions.reduce((a, s) => a + (s.participantCount ?? 0), 0), icon: 'mdi-account-group', color: 'blue' },
   { label: 'Të Përfunduara', value: endedSessions.value.length, icon: 'mdi-check-circle', color: 'teal' },
 ])
 
