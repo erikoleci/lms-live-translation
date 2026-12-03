@@ -33,7 +33,7 @@ public class MyMemoryTranslationProvider implements TranslationProvider {
     public CompletionStage<String> translate(String text, String sourceLang, String targetLang,
                                              Map<String, String> glossaryContext) {
         String url = "https://api.mymemory.translated.net/get?q=" + Http.enc(text)
-                + "&langpair=" + LanguageCodes.iso(sourceLang) + "|" + LanguageCodes.iso(targetLang)
+                + "&langpair=" + Http.enc(LanguageCodes.iso(sourceLang) + "|" + LanguageCodes.iso(targetLang))
                 + email.filter(e -> !e.isBlank()).map(e -> "&de=" + Http.enc(e)).orElse("");
         HttpRequest request = HttpRequest.newBuilder(URI.create(url))
                 .timeout(Duration.ofSeconds(8))

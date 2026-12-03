@@ -1,124 +1,98 @@
-# Zana — Live Translation & Captioning
+# ZANA — LMS Live Translation & Captioning
 
-Monorepo: Vue 3 / Vuetify frontend (this root) + Quarkus backend (`/backend`).
-
-```
-/            Vue 3 frontend (this project)
-/backend     Quarkus REST + WebSocket backend (Java 21, PostgreSQL, Redis)
-```
-
-See `/backend/README.md` for backend setup (`docker compose up -d && mvn quarkus:dev`).
-See below for the frontend.
-
----
-
-Vue 3 + Vuetify prototype for the Zana LMS live translation module, now wired
-to the real Quarkus backend in `/backend`.
-
-## What changed from the original prototype
-
-The original repo ran entirely on local Pinia stores with simulated data
-(`useSimulatedTranscript.js`, no `fetch`/`axios` calls anywhere). This version
-adds a real integration layer:
+A Wordly-like live translation module for TILI. A teacher starts a live session, students join with a
+QR code and get real-time **captions**, **translations** (Italian, English, Albanian) and **translated
+audio** on their own devices.
 
 ```
-src/services/
-  api.js               axios instance (baseURL from VITE_API_BASE_URL) + wsUrl() helper
-  sessionApi.js        -> SessionResource  (create/list/get/patch/state/join-info/qr/transcript)
-  participantApi.js    -> ParticipantResource (join/list/update/leave)
-  providerApi.js       -> AiProviderResource (admin provider config)
-
-src/composables/
-  useLiveEvents.js     connects to WS /ws/sessions/{id}/student, feeds
-                       TRANSCRIPT_*/TRANSLATION_*/PARTICIPANT_*/SESSION_STATUS_CHANGED
-                       events into the session/participant stores
-  useAudio.js          (updated) now also streams MediaRecorder chunks to
-                       WS /ws/sessions/{id}/teacher-audio when a sessionId is passed
+/            Vue 3 + Vite + Vuetify frontend
+/backend     Java 21 + Quarkus backend (REST + WebSockets, PostgreSQL)
+Dockerfile   one image: Quarkus serves the built frontend (UI, API and WebSockets on one origin)
 ```
 
-The three Pinia stores (`session.js`, `participant.js`, `provider.js`) now call
-these services instead of mutating local arrays directly. `useSimulatedTranscript.js`
-is no longer used anywhere (left in the repo for reference — safe to delete).
+## Run it
 
-## Free end-to-end testing (no OpenAI/Azure account needed)
-
-This build defaults to a completely free test setup:
-
-- **STT**: `useBrowserStt.js` uses the browser's built-in Web Speech API
-  (Chrome/Edge only) instead of streaming raw audio. Recognized text is sent
-  to `WS /ws/sessions/{id}/teacher-text`.
-- **Translation**: the backend's `MyMemoryTranslationProvider` (keyless, free,
-  ~5000 words/day) is enabled by default — nothing to configure.
-- **TTS**: `useBrowserTts.js` speaks final translations out loud using the
-  browser's own `SpeechSynthesis` API on the student's device — no backend
-  TTS call happens at all.
-
-This means: create a session, click the mic, start talking in Italian/English,
-and you'll see live captions and translations appear for real, with zero
-signup and zero cost. Voice quality (both STT accuracy and TTS pronunciation)
-is noticeably lower than a paid cloud provider, especially for Albanian — this
-is meant for functional testing, not production quality.
-
-When you're ready to upgrade: add real credentials + implement the `TODO`s in
-`OpenAiSpeechToTextProvider`/`OpenAiTextToSpeechProvider` (backend), then swap
-`useBrowserStt`/`useBrowserTts` for the raw-audio-streaming version of
-`useAudio.js` from the previous iteration of this repo (still in git history)
-— or ask for that wiring again.
-
-## Setup
+**Everything with Docker** (PostgreSQL + app):
 
 ```bash
-npm install
-cp .env.example .env.local
-# edit .env.local if your backend isn't on localhost:8080
-npm run dev
+docker compose up --build          # http://localhost:8080
 ```
 
-`.env.local`:
+**Development** (hot reload):
+
+```bash
+cd backend && docker compose up -d && mvn quarkus:dev    # API on :8080, Swagger UI at /q/swagger-ui
+npm install && npm run dev                                 # UI on :5000 (proxies /api and /ws to :8080)
 ```
-VITE_API_BASE_URL=http://localhost:8080
-VITE_WS_BASE_URL=ws://localhost:8080
-```
 
-**The backend must be running first** (`docker compose up -d && mvn quarkus:dev`
-in the `zana-backend` project) — the teacher dashboard calls `GET /api/sessions`
-on mount and will show an empty list (not an error) if the backend is down,
-since the fetch failure is currently swallowed with `.catch(() => {})`.
-Open the browser console if a screen looks unexpectedly empty.
+Open `/#/teacher`, create a session, press **Fillo**, and open the join link/QR on another device.
 
-## What works end-to-end right now
+## Free by default — no paid AI account needed
 
-- Teacher: create session -> real `POST /api/sessions` -> shows up in dashboard
-- Teacher: Start/Pause/Resume/End -> real `PATCH /api/sessions/{id}/state`
-- Teacher: mic on -> streams real audio chunks to `teacher-audio` WS
-- Student: enter join code -> real `GET /api/sessions/by-code/{code}` -> real
-  `POST /api/sessions/{id}/participants`
-- Both: live captions/translations arrive over the real `student` WS channel
-- Student: changing language/audio/voice -> `PATCH .../participants/{id}`
-- Admin: provider list/toggle/edit -> real `GET/PATCH /api/ai-providers`
+| Step | Default (free) | Optional upgrades (enable in *Admin → Providers*) |
+|---|---|---|
+| Speech-to-text | Teacher's browser (Web Speech API, Chrome/Edge) → `/ws/.../teacher-text` | `WHISPER_LOCAL` (faster-whisper worker, free & private), `OPENAI_WHISPER`, `AZURE_SPEECH` |
+| Translation | `GOOGLE_FREE` → falls back to `MYMEMORY_FREE` | `LIBRETRANSLATE` (self-hosted, free), `OPENAI_TRANSLATION`, `AZURE_TRANSLATOR` |
+| Text-to-speech | `GOOGLE_FREE_TTS` (MP3, also Albanian) → student device voice if no server TTS | `PIPER_LOCAL`, `OPENAI_TTS`, `AZURE_TTS` |
 
-## What's still a stub (backend-side, not this repo)
+Notes:
+* The free Google translate endpoint is often blocked from cloud/datacenter IPs; the fallback chain and a
+  circuit breaker then move to MyMemory automatically. Set `MYMEMORY_EMAIL` to raise MyMemory's free quota
+  from ~5k to ~50k words/day, or run LibreTranslate (`docker compose --profile local-ai up`).
+* Paid providers only run when their key is set on the server **and** the admin enables them. Keys are
+  read from environment variables (`OPENAI_API_KEY`, `AZURE_SPEECH_KEY`, `AZURE_REGION`,
+  `AZURE_TRANSLATOR_KEY`, …) and are never sent to the browser.
+* Provider priority, fallback, timeouts, languages, voices and monthly cost limits are edited at runtime
+  (no code change); every call is logged in `usage_log` (no audio or text stored there).
 
-Captions won't actually appear yet because the backend's STT/Translation/TTS
-provider adapters are skeletons (`OpenAiSpeechToTextProvider` etc. — see the
-backend README). Wire real vendor credentials there and this frontend needs
-zero further changes to start showing live captions.
+## How it maps to the specification
 
-## Known field-naming gap
+| Spec | Where |
+|---|---|
+| 4.1 Session management, states `CREATED/WAITING/ACTIVE/PAUSED/ENDED/FAILED/EXPIRED`, OPEN/CLOSED access, auto-expiry, max duration | `SessionService`, `SessionExpiryScheduler`, `PATCH /api/sessions/{id}/state` |
+| 4.2 Audio capture: permission, level meter, mute, reconnect, no-audio warning, 16 kHz PCM16 chunks of 250 ms, optional server-side recording | `useAudio.js`, `TeacherAudioSocket`, `RecordingService` |
+| 4.3 STT partial/final, confidence, timestamps, language detection | `AbstractSegmentingSttProvider` (VAD + utterances), `useBrowserStt.js` |
+| 4.4 Translation: debounced partials, final re-translation, cache, fallback | `TranslationOrchestrator`, `ProviderRegistry` |
+| 4.5 TTS only for requested languages/voices, per-student queue without overlap, AI voice disclosure, fallback "disable audio, keep captions" | `TtsOrchestrator`, `useTtsQueue.js`, `LiveCaptions.vue` |
+| 4.6 On-premise engine | `WHISPER_LOCAL`, `LIBRETRANSLATE`, `PIPER_LOCAL` adapters + `docker-compose.yml` profile `local-ai` |
+| 6.1 REST endpoints | `backend/.../rest/*` (OpenAPI at `/q/openapi`) |
+| 6.2 WebSockets + events | `/ws/sessions/{id}/teacher-audio`, `/ws/sessions/{id}/student`, `/ws/admin/live-sessions/{id}` (+ `/teacher-text` for browser STT) |
+| 6.3 Provider abstraction + fallback | `SpeechToTextProvider`, `TranslationProvider`, `TextToSpeechProvider`, `ProviderRegistry` |
+| 8 Data model | Flyway migrations `V1`–`V3` |
+| 9 Realtime rules (sequence numbers, final replaces partial, latency) | `TranscriptService` |
+| 11 Security & privacy | no raw audio by default, transcript storage switch, retention purge (`RetentionScheduler`), signed short-lived join tokens (`WsTokenService`), consent notice, export can be disabled |
+| 12 Admin configuration | `/api/admin/settings`, *Admin → Cilësimet* |
+| Usage statistics | `/api/admin/usage`, *Admin → Statistika* |
 
-`ProviderCard.vue` reads `provider.costLimit` (dollars); the backend returns
-`costLimitCents` (integer cents, to avoid float rounding on money). The store's
-`toRequestPayload()` in `provider.js` already converts on write; if you want
-reads to show dollars too, divide by 100 wherever `costLimit` is displayed, or
-add a computed `costLimit` getter on the mapped provider objects in
-`provider.js`'s `fetchProviders()`.
+## Authentication
 
-## Admin auth
+* **MVP (default):** no SSO. Teacher/admin screens identify the user with `X-Zana-User` / `X-Zana-Roles`
+  headers (editable in the sidebar). Students are anonymous and receive a signed join token.
+* **Production / Keycloak:** set `OIDC_ENABLED=true`, `ZANA_AUTH_DEV_MODE=false`, `OIDC_URL`,
+  `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`. Roles `teacher` / `admin` come from `realm_access.roles`.
+  CLOSED sessions then require an authenticated user.
+* Set `ZANA_TOKEN_SECRET` to a long random value (required when running more than one node).
 
-`AiProviderResource` is `@RolesAllowed("admin")` on the backend. Until OIDC is
-wired up on this frontend (see the `TODO` in `src/services/api.js` for the
-axios request interceptor), admin screens only work while the backend is
-running with `%dev.quarkus.http.auth.permission.authenticated.policy=permit`
-(the default dev profile setting) — i.e. local development only. Do not ship
-`/admin` routes to production before wiring real Keycloak login + token
-attachment.
+## Configuration (environment)
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `DB_URL`, `DB_USER`, `DB_PASSWORD` | local `zana_live` | PostgreSQL |
+| `ZANA_PUBLIC_BASE_URL` | `http://localhost:5000` | public frontend URL used in QR codes |
+| `ZANA_STORAGE_DIR` | `./data` | TTS audio chunks and optional recordings |
+| `ZANA_TOKEN_SECRET` | random per start | signs join/WebSocket tokens |
+| `ZANA_REDIS_ENABLED`, `REDIS_URL` | `false` | Redis pub/sub for horizontal scaling |
+| `ALLOWED_ORIGINS` | `*` | CORS when the UI is hosted elsewhere |
+| `VITE_API_BASE_URL` / `VITE_WS_BASE_URL` | same origin | only when the frontend is deployed separately (e.g. Vercel) |
+
+## Tests
+
+`cd backend && mvn verify` runs an end-to-end API/WebSocket flow against PostgreSQL
+(create → join → speak → partial/final → pause → end → export). CI (`.github/workflows/ci.yml`) also builds
+the frontend and the Docker image, and checks the free providers against the live services.
+
+## Not in this MVP (spec "Phase 2")
+
+Glossary support, speaker diarization, lecture summaries, gradebook integration, multi-teacher sessions,
+recorded-lecture upload, AWS providers, LMS course-membership checks (hook in `LmsIntegrationService`) and
+attaching transcripts to the LMS course.
