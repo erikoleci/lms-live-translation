@@ -157,9 +157,12 @@
               <v-chip size="x-small" variant="tonal" :color="sttMode === 'server' ? 'primary' : 'teal'" prepend-icon="mdi-text-recognition">
                 STT: {{ sttMode === 'server' ? 'server' : 'shfletues (falas)' }}
               </v-chip>
+              <v-chip v-if="stt.listening.value" size="x-small" variant="tonal" :color="stt.hearing.value ? 'success' : 'grey'" prepend-icon="mdi-ear-hearing">
+                {{ stt.hearing.value ? 'Po dëgjon zë' : 'Në pritje të zërit' }}
+              </v-chip>
               <v-chip v-if="audio.pipeline.value.recording" size="x-small" variant="tonal" color="error" prepend-icon="mdi-record-rec">Regjistrim</v-chip>
             </div>
-            <v-alert v-if="audio.silent.value && isLive" type="warning" density="compact" variant="tonal" rounded="lg" class="mt-2 text-caption" icon="mdi-volume-off">
+            <v-alert v-if="audio.silent.value && isLive && !browserOnlyMode" type="warning" density="compact" variant="tonal" rounded="lg" class="mt-2 text-caption" icon="mdi-volume-off">
               Nuk po dëgjohet zë nga mikrofoni. Kontrolloni mikrofonin ose afrohuni më shumë.
             </v-alert>
             <v-alert v-if="audio.error.value" type="error" density="compact" variant="tonal" rounded="lg" class="mt-2 text-caption">{{ audio.error.value }}</v-alert>
@@ -416,6 +419,7 @@ const audioConnection = audio.connection
 // Free STT path: browser speech recognition -> teacher-text WS — used when no server STT is enabled
 const stt = useBrowserStt(sessionId, () => session.value?.sourceLanguage, teacherToken)
 
+const browserOnlyMode = computed(() => !needsServerAudio.value)
 const sttMode = computed(() => (audio.pipeline.value.serverStt || configStore.serverStt ? 'server' : 'browser'))
 
 const qrFloat = ref(true)
@@ -542,21 +546,51 @@ watch(() => audio.pipeline.value.serverStt, (server) => {
   else if (sessionStore.micActive && session.value?.status === 'ACTIVE' && !sessionStore.isMuted && !stt.listening.value) stt.start()
 })
 
+/**
+ * The server needs the raw microphone audio only for server-side STT or recording. Otherwise the
+ * browser's speech recognizer is the only microphone user: on Android, Chrome gives the mic to a
+ * single consumer, so opening it twice made recognition fail ("network"/"audio-capture") and the
+ * level meter read 0%.
+ */
+const needsServerAudio = computed(() => configStore.serverStt || !!session.value?.recordingEnabled)
+let browserOnly = false
+let levelTimer = null
+
 async function startLive() {
   micLoading.value = true
   try {
-    const ok = await audio.start()
-    if (!ok) return
+    await configStore.load()
+    browserOnly = !needsServerAudio.value
+    if (browserOnly) {
+      if (!stt.supported) {
+        stt.start() // sets the explanatory error
+        return
+      }
+    } else {
+      const ok = await audio.start()
+      if (!ok) return
+    }
     if (['CREATED', 'WAITING', 'PAUSED'].includes(session.value?.status)) await changeState('ACTIVE')
     if (session.value?.status === 'ACTIVE' && !configStore.serverStt) stt.start()
+    if (browserOnly) {
+      sessionStore.setMicActive(true)
+      // approximate level meter from the recognizer's sound events
+      levelTimer = setInterval(() => {
+        sessionStore.setAudioLevel(sessionStore.isMuted ? 0 : stt.hearing.value ? 35 + Math.random() * 40 : 0)
+      }, 150)
+    }
   } finally {
     micLoading.value = false
   }
 }
 
 function stopMicHardware() {
+  clearInterval(levelTimer)
+  levelTimer = null
   audio.stop()
   stt.stop()
+  sessionStore.setMicActive(false)
+  sessionStore.setAudioLevel(0)
 }
 
 /** Closing the mic does not end the session; use "Përfundo" for that. */

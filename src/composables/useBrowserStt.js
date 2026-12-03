@@ -12,7 +12,9 @@ const STT_LOCALE = { IT: 'it-IT', EN: 'en-US', SQ: 'sq-AL' }
  */
 export function useBrowserStt(sessionId, getSourceLanguage, getTeacherToken) {
   const listening = ref(false)
+  const hearing = ref(false)
   const error = ref(null)
+  let networkFailures = 0
   const supported = typeof window !== 'undefined' && !!(window.SpeechRecognition || window.webkitSpeechRecognition)
 
   let recognition = null
@@ -44,7 +46,14 @@ export function useBrowserStt(sessionId, getSourceLanguage, getTeacherToken) {
     run++
     const thisRun = run
 
+    recognition.onsoundstart = () => { hearing.value = true }
+    recognition.onspeechstart = () => { hearing.value = true }
+    recognition.onsoundend = () => { hearing.value = false }
+    recognition.onspeechend = () => { hearing.value = false }
+
     recognition.onresult = (event) => {
+      if (error.value) error.value = null
+      networkFailures = 0
       for (let i = event.resultIndex; i < event.results.length; i++) {
         const result = event.results[i]
         const text = result[0].transcript.trim()
@@ -60,6 +69,16 @@ export function useBrowserStt(sessionId, getSourceLanguage, getTeacherToken) {
     }
     recognition.onerror = (event) => {
       if (event.error === 'no-speech' || event.error === 'aborted') return
+      if (event.error === 'network') {
+        // Chrome sends audio to Google's speech service; a hiccup ends the recognizer and onend restarts it.
+        networkFailures++
+        if (networkFailures >= 3) error.value = 'Lidhja me shërbimin e njohjes së zërit po dështon. Kontrolloni internetin; po riprovohet automatikisht…'
+        return
+      }
+      if (event.error === 'audio-capture') {
+        error.value = 'Mikrofoni është i zënë nga një aplikacion tjetër ose nuk u gjet.'
+        return
+      }
       if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
         error.value = 'Shfletuesi nuk lejon njohjen e të folurit (leje mikrofoni ose HTTPS).'
         listening.value = false
@@ -74,9 +93,13 @@ export function useBrowserStt(sessionId, getSourceLanguage, getTeacherToken) {
     }
     // Chrome stops after silence/network hiccups; restart while the teacher is still live.
     recognition.onend = () => {
-      if (listening.value) {
+      hearing.value = false
+      if (!listening.value) return
+      const delay = networkFailures ? Math.min(500 * 2 ** networkFailures, 8000) : 0
+      setTimeout(() => {
+        if (!listening.value) return
         try { begin() } catch { setTimeout(() => listening.value && begin(), 500) }
-      }
+      }, delay)
     }
     recognition.start()
   }
@@ -101,5 +124,5 @@ export function useBrowserStt(sessionId, getSourceLanguage, getTeacherToken) {
 
   onUnmounted(stop)
 
-  return { start, stop, pause, resume, listening, error, supported, connection: socket.status }
+  return { start, stop, pause, resume, listening, hearing, error, supported, connection: socket.status }
 }
