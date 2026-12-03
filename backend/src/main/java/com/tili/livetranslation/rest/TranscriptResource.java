@@ -26,7 +26,7 @@ import java.util.UUID;
  * session allows student transcript download (and the admin allows export), using their join
  * token ({@code X-Participant-Token} header or {@code ?token=} for direct downloads).
  */
-@Path("/api/sessions/{sessionId}")
+@Path("/api/sessions")
 public class TranscriptResource {
 
     @Inject
@@ -49,7 +49,7 @@ public class TranscriptResource {
      * {@code ?format=txt|srt|vtt} (optionally {@code &language=EN} for one translation).
      */
     @GET
-    @Path("/transcript")
+    @Path("/{sessionId}/transcript")
     @Produces({MediaType.APPLICATION_JSON, MediaType.TEXT_PLAIN})
     @Transactional
     public Response transcript(@PathParam("sessionId") UUID sessionId,
@@ -68,7 +68,7 @@ public class TranscriptResource {
     }
 
     @GET
-    @Path("/transcript/segments")
+    @Path("/{sessionId}/transcript/segments")
     @Produces(MediaType.APPLICATION_JSON)
     @Transactional
     public List<TranscriptSegmentDto> segments(@PathParam("sessionId") UUID sessionId,
@@ -79,7 +79,7 @@ public class TranscriptResource {
     }
 
     @GET
-    @Path("/translations")
+    @Path("/{sessionId}/translations")
     @Produces(MediaType.APPLICATION_JSON)
     @Transactional
     public List<TranslationSegmentDto> translations(@PathParam("sessionId") UUID sessionId,

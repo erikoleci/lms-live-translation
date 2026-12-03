@@ -1,99 +1,105 @@
 import { ref, onUnmounted } from 'vue'
 import { wsUrl } from '../services/api.js'
+import { useWebSocket } from './useWebSocket.js'
 
-// Maps our IT/EN/SQ codes to BCP-47 locales the Web Speech API expects.
 const STT_LOCALE = { IT: 'it-IT', EN: 'en-US', SQ: 'sq-AL' }
 
 /**
- * FREE testing path for speech-to-text: uses the browser's built-in
- * Web Speech API (Chrome/Edge only) instead of streaming raw audio to a
- * paid cloud STT provider. Recognized text is sent as JSON over
- * WS /ws/sessions/{sessionId}/teacher-text, which the backend's
- * TeacherTextSocket feeds into the exact same transcript/translation/
- * broadcast pipeline as real cloud STT would.
- *
- * No API key, no signup, works immediately — good enough to test the full
- * live-captioning flow end to end. Swap this out for real audio streaming
- * (see the backend README) once you're ready to pay for a cloud STT vendor.
- *
- * @param getSourceLanguage either a plain string or a function returning one
- *   (e.g. `() => session.value?.sourceLanguage`) -- pass a function when the
- *   session data may not be loaded yet at composable setup time, so the
- *   actual value is read fresh when start() runs instead of being frozen
- *   too early (which previously always fell back to the 'IT' default).
+ * Free STT path (no paid provider): the browser's Web Speech API (Chrome/Edge) recognizes the
+ * teacher's speech locally and sends partial/final text to WS /ws/sessions/{id}/teacher-text,
+ * where it goes through the same transcript -> translation -> TTS pipeline as server STT.
+ * Used automatically when no server-side STT provider is enabled by the admin.
  */
-export function useBrowserStt(sessionId, getSourceLanguage = 'IT') {
+export function useBrowserStt(sessionId, getSourceLanguage, getTeacherToken) {
   const listening = ref(false)
   const error = ref(null)
-  const supported = typeof window !== 'undefined'
-    && !!(window.SpeechRecognition || window.webkitSpeechRecognition)
+  const supported = typeof window !== 'undefined' && !!(window.SpeechRecognition || window.webkitSpeechRecognition)
 
   let recognition = null
-  let socket = null
-  let sourceLanguage = 'IT'
-
-  function resolveSourceLanguage() {
-    return (typeof getSourceLanguage === 'function' ? getSourceLanguage() : getSourceLanguage) || 'IT'
-  }
-
-  function connectSocket() {
-    socket = new WebSocket(wsUrl(`/ws/sessions/${sessionId}/teacher-text`))
-  }
-
-  function send(text, isFinal, confidence) {
-    if (socket?.readyState === WebSocket.OPEN) {
-      socket.send(JSON.stringify({ text, isFinal, sourceLanguage, confidence }))
-    }
-  }
+  let run = 0
+  let lang = 'IT'
+  const socket = useWebSocket(async () =>
+    wsUrl(`/ws/sessions/${sessionId}/teacher-text?token=${encodeURIComponent(await getTeacherToken())}`), { watchdogMs: 0 })
 
   function start() {
     error.value = null
     if (!supported) {
-      error.value = 'Speech recognition is only available in Chrome/Edge right now.'
-      return
+      error.value = 'Njohja e të folurit në shfletues funksionon vetëm në Chrome/Edge. Përdorni njërin prej tyre, ose aktivizoni një STT në server (Admin → Providers).'
+      return false
     }
-    sourceLanguage = resolveSourceLanguage()
-    connectSocket()
+    lang = (typeof getSourceLanguage === 'function' ? getSourceLanguage() : getSourceLanguage) || 'IT'
+    socket.connect()
+    listening.value = true
+    begin()
+    return true
+  }
 
-    const SpeechRecognitionImpl = window.SpeechRecognition || window.webkitSpeechRecognition
-    recognition = new SpeechRecognitionImpl()
-    recognition.lang = STT_LOCALE[sourceLanguage] || 'en-US'
+  function begin() {
+    const Impl = window.SpeechRecognition || window.webkitSpeechRecognition
+    recognition = new Impl()
+    recognition.lang = STT_LOCALE[lang] || 'it-IT'
     recognition.continuous = true
     recognition.interimResults = true
+    recognition.maxAlternatives = 1
+    run++
+    const thisRun = run
 
     recognition.onresult = (event) => {
       for (let i = event.resultIndex; i < event.results.length; i++) {
         const result = event.results[i]
         const text = result[0].transcript.trim()
         if (!text) continue
-        send(text, result.isFinal, result[0].confidence)
+        socket.send({
+          utteranceId: `r${thisRun}-${i}`,
+          text,
+          isFinal: result.isFinal,
+          sourceLanguage: lang,
+          confidence: result[0].confidence || null,
+        })
       }
     }
-
     recognition.onerror = (event) => {
-      if (event.error === 'no-speech') return // benign, keeps listening
-      error.value = `Speech recognition error: ${event.error}`
+      if (event.error === 'no-speech' || event.error === 'aborted') return
+      if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+        error.value = 'Shfletuesi nuk lejon njohjen e të folurit (leje mikrofoni ose HTTPS).'
+        listening.value = false
+        return
+      }
+      if (event.error === 'language-not-supported') {
+        error.value = `Shfletuesi nuk e njeh gjuhën ${recognition.lang}. Provoni Chrome ose një STT në server.`
+        listening.value = false
+        return
+      }
+      error.value = `Gabim në njohjen e të folurit: ${event.error}`
     }
-
-    // Chrome auto-stops recognition after a period of silence; restart
-    // transparently while the teacher still has the mic toggled on.
+    // Chrome stops after silence/network hiccups; restart while the teacher is still live.
     recognition.onend = () => {
-      if (listening.value) recognition.start()
+      if (listening.value) {
+        try { begin() } catch { setTimeout(() => listening.value && begin(), 500) }
+      }
     }
-
     recognition.start()
+  }
+
+  /** Pause recognition without closing the channel (mute / session paused). */
+  function pause() {
+    listening.value = false
+    try { recognition?.stop() } catch { /* noop */ }
+  }
+
+  function resume() {
+    if (listening.value || !supported) return
     listening.value = true
+    begin()
   }
 
   function stop() {
-    listening.value = false
-    recognition?.stop()
+    pause()
     recognition = null
-    socket?.close()
-    socket = null
+    socket.disconnect()
   }
 
   onUnmounted(stop)
 
-  return { start, stop, listening, error, supported }
+  return { start, stop, pause, resume, listening, error, supported, connection: socket.status }
 }
