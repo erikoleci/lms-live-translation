@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  backend:
+    name: Backend (Quarkus)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: zana_live
+          POSTGRES_USER: zana
+          POSTGRES_PASSWORD: zana
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U zana" --health-interval 5s --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Build and test
+        run: |
+          set -o pipefail
+          mvn -B -ntp verify 2>&1 | tee build.log
+        env:
+          DB_URL: jdbc:postgresql://localhost:5432/zana_live
+          DB_USER: zana
+          DB_PASSWORD: zana
+      - name: Report build errors
+        if: failure()
+        run: |
+          MSG=$(grep -E '^\[ERROR\]|FAILURE|Tests run:.*Fail|expected|Caused by' build.log | head -80 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+          echo "::error title=Backend build failed::${MSG}"
+
+  frontend:
+    name: Frontend (Vue)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install
+        run: npm ci
+      - name: Build
+        run: |
+          set -o pipefail
+          npm run build 2>&1 | tee build.log
+      - name: Report build errors
+        if: failure()
+        run: |
+          MSG=$(tail -60 build.log | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+          echo "::error title=Frontend build failed::${MSG}"
