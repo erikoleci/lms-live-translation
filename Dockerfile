@@ -27,7 +27,8 @@ COPY --from=backend /workspace/target/quarkus-app/lib/ /app/lib/
 COPY --from=backend /workspace/target/quarkus-app/*.jar /app/
 COPY --from=backend /workspace/target/quarkus-app/app/ /app/app/
 COPY --from=backend /workspace/target/quarkus-app/quarkus/ /app/quarkus/
-RUN mkdir -p /app/data
+COPY docker-entrypoint.sh /app/docker-entrypoint.sh
+RUN mkdir -p /app/data && chmod +x /app/docker-entrypoint.sh
 ENV ZANA_STORAGE_DIR=/app/data
 EXPOSE 8080
-ENTRYPOINT ["sh", "-c", "java -Djava.awt.headless=true -jar /app/quarkus-run.jar"]
+ENTRYPOINT ["/app/docker-entrypoint.sh"]
