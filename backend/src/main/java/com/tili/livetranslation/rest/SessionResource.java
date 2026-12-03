@@ -13,7 +13,7 @@ import com.tili.livetranslation.service.SessionService;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
-import jakarta.validation.ValidationException;
+import com.tili.livetranslation.exception.BadRequestException;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
@@ -123,7 +123,7 @@ public class SessionResource {
                                        SessionStateUpdateRequest req) {
         user.requireOwnerOrAdmin(sessionService.getOrThrow(sessionId));
         String state = req != null && req.state() != null ? req.state() : stateParam;
-        if (state == null) throw new ValidationException("state is required");
+        if (state == null) throw new BadRequestException("state is required");
         LiveSession session = sessionService.changeState(sessionId, parseState(state));
         return SessionResponse.from(session, sessionService.activeParticipantCount(sessionId));
     }
@@ -171,7 +171,7 @@ public class SessionResource {
         try {
             return SessionState.valueOf(s.trim().toUpperCase());
         } catch (Exception e) {
-            throw new ValidationException("Unknown state: " + s);
+            throw new BadRequestException("Unknown state: " + s);
         }
     }
 }

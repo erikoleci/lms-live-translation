@@ -39,8 +39,12 @@ jobs:
       - name: Report build errors
         if: failure()
         run: |
-          MSG=$(grep -E '^\[ERROR\]|FAILURE|Tests run:.*Fail|expected|Caused by' build.log | head -80 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+          MSG=$(grep -E '^\[ERROR\]|Caused by|Exception|ERROR \[' build.log | grep -v -E 'Help 1|re-run Maven|full stack trace|read the following|MojoFailure|^\[ERROR\] *$' | head -60 | cut -c1-400 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
           echo "::error title=Backend build failed::${MSG}"
+          if ls target/surefire-reports/*.txt >/dev/null 2>&1; then
+            DETAIL=$(grep -h -A12 -E '<<< (FAILURE|ERROR)' target/surefire-reports/*.txt | grep -v -E '^\s+at (org\.junit|java\.base|io\.restassured\.internal|org\.codehaus|jdk\.internal|sun\.reflect)' | head -120 | cut -c1-400 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+            echo "::error title=Test failure details::${DETAIL}"
+          fi
 
   frontend:
     name: Frontend (Vue)

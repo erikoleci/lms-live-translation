@@ -13,7 +13,7 @@ import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
-import jakarta.validation.ValidationException;
+import com.tili.livetranslation.exception.BadRequestException;
 
 import java.time.Instant;
 import java.util.*;
@@ -59,11 +59,11 @@ public class ParticipantService {
             throw new ForbiddenException("This session is no longer accepting participants.");
         }
         if (!req.consentAccepted()) {
-            throw new ValidationException("Please accept the AI processing notice before joining.");
+            throw new BadRequestException("Please accept the AI processing notice before joining.");
         }
         String lang = req.targetLanguage().toUpperCase();
         if (!session.selectableLanguages().contains(lang)) {
-            throw new ValidationException("Language " + lang + " is not enabled for this session.");
+            throw new BadRequestException("Language " + lang + " is not enabled for this session.");
         }
         long joined = LiveParticipant.countActiveBySession(sessionId);
         if (joined >= session.maxParticipants) {
@@ -111,7 +111,7 @@ public class ParticipantService {
         if (req.targetLanguage() != null) {
             String lang = req.targetLanguage().toUpperCase();
             if (!session.selectableLanguages().contains(lang)) {
-                throw new ValidationException("Language " + lang + " is not enabled for this session.");
+                throw new BadRequestException("Language " + lang + " is not enabled for this session.");
             }
             p.targetLanguage = lang;
         }

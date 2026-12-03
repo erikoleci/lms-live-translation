@@ -12,7 +12,7 @@ import com.tili.livetranslation.provider.support.ProviderCosts;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
-import jakarta.validation.ValidationException;
+import com.tili.livetranslation.exception.BadRequestException;
 
 import java.time.Instant;
 import java.util.List;
@@ -38,7 +38,7 @@ public class ProviderConfigService {
     public ProviderConfig create(ProviderConfigRequest req) {
         ProviderType type = parseType(req.providerType());
         if (ProviderConfig.findByCode(req.providerCode(), type) != null) {
-            throw new ValidationException("Provider " + req.providerCode() + " (" + type + ") already exists.");
+            throw new BadRequestException("Provider " + req.providerCode() + " (" + type + ") already exists.");
         }
         ProviderConfig c = new ProviderConfig();
         c.providerCode = req.providerCode().trim().toUpperCase();
@@ -102,7 +102,7 @@ public class ProviderConfigService {
         if (req.displayName() != null) c.displayName = blankToNull(req.displayName());
         if (req.endpointUrl() != null) c.endpointUrl = blankToNull(req.endpointUrl());
         if (c.fallbackProviderCode != null && c.fallbackProviderCode.equals(c.providerCode)) {
-            throw new ValidationException("A provider cannot be its own fallback.");
+            throw new BadRequestException("A provider cannot be its own fallback.");
         }
     }
 
@@ -110,7 +110,7 @@ public class ProviderConfigService {
         try {
             return ProviderType.valueOf(type.trim().toUpperCase());
         } catch (Exception e) {
-            throw new ValidationException("providerType must be STT, TRANSLATION or TTS");
+            throw new BadRequestException("providerType must be STT, TRANSLATION or TTS");
         }
     }
 

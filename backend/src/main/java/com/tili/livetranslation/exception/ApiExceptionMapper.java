@@ -25,6 +25,7 @@ public class ApiExceptionMapper implements ExceptionMapper<RuntimeException> {
             case ForbiddenException e -> 403;
             case io.quarkus.security.UnauthorizedException e -> 401;
             case io.quarkus.security.ForbiddenException e -> 403;
+            case BadRequestException e -> 400;
             case jakarta.validation.ValidationException e -> 400;
             case IllegalArgumentException e -> 400;
             case NoProviderAvailableException e -> 503;

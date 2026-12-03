@@ -9,7 +9,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
-import jakarta.validation.ValidationException;
+import com.tili.livetranslation.exception.BadRequestException;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import java.security.SecureRandom;
@@ -39,7 +39,7 @@ public class SessionService {
     public LiveSession createSession(String teacherId, CreateSessionRequest req) {
         String source = req.sourceLanguage().toUpperCase();
         if (!settings.enabledSourceLanguages().contains(source)) {
-            throw new ValidationException("Source language " + source + " is not enabled by the administrator.");
+            throw new BadRequestException("Source language " + source + " is not enabled by the administrator.");
         }
         List<String> targets = normalizeTargets(req.targetLanguages());
 
@@ -95,7 +95,7 @@ public class SessionService {
         if (req.sourceLanguage() != null) {
             String source = req.sourceLanguage().toUpperCase();
             if (!settings.enabledSourceLanguages().contains(source)) {
-                throw new ValidationException("Source language " + source + " is not enabled.");
+                throw new BadRequestException("Source language " + source + " is not enabled.");
             }
             session.sourceLanguage = source;
         }
@@ -177,12 +177,12 @@ public class SessionService {
 
     private List<String> normalizeTargets(List<String> requested) {
         if (requested == null || requested.isEmpty()) {
-            throw new ValidationException("Select at least one target language.");
+            throw new BadRequestException("Select at least one target language.");
         }
         Set<String> enabled = settings.enabledTargetLanguages();
         List<String> out = requested.stream().map(String::toUpperCase).distinct().toList();
         for (String l : out) {
-            if (!enabled.contains(l)) throw new ValidationException("Target language " + l + " is not enabled.");
+            if (!enabled.contains(l)) throw new BadRequestException("Target language " + l + " is not enabled.");
         }
         return out;
     }

@@ -137,12 +137,12 @@ public class AdminSettingsService {
 
     private static String joinLangs(List<String> langs) {
         List<String> clean = langs.stream().map(String::toUpperCase).filter(ALL_LANGUAGES::contains).distinct().toList();
-        if (clean.isEmpty()) throw new jakarta.validation.ValidationException("At least one language must stay enabled");
+        if (clean.isEmpty()) throw new com.tili.livetranslation.exception.BadRequestException("At least one language must stay enabled");
         return String.join(",", clean);
     }
 
     private static String positive(int v, String field) {
-        if (v <= 0) throw new jakarta.validation.ValidationException(field + " must be > 0");
+        if (v <= 0) throw new com.tili.livetranslation.exception.BadRequestException(field + " must be > 0");
         return String.valueOf(v);
     }
 
