@@ -31,7 +31,7 @@ Open `/#/teacher`, create a session, press **Fillo**, and open the join link/QR 
 
 | Step | Default (free) | Optional upgrades (enable in *Admin → Providers*) |
 |---|---|---|
-| Speech-to-text | Teacher's browser (Web Speech API, Chrome/Edge) → `/ws/.../teacher-text` | `WHISPER_LOCAL` (faster-whisper worker, free & private), `OPENAI_WHISPER`, `AZURE_SPEECH` |
+| Speech-to-text | `GROQ_WHISPER` (free Groq tier, any browser) when `GROQ_API_KEY` is set; otherwise the teacher's browser (Web Speech API, Chrome/Edge) | `WHISPER_LOCAL` (faster-whisper worker, free & private), `OPENAI_WHISPER`, `AZURE_SPEECH` |
 | Translation | `GOOGLE_FREE` → falls back to `MYMEMORY_FREE` | `LIBRETRANSLATE` (self-hosted, free), `OPENAI_TRANSLATION`, `AZURE_TRANSLATOR` |
 | Text-to-speech | `GOOGLE_FREE_TTS` (MP3, also Albanian) → student device voice if no server TTS | `PIPER_LOCAL`, `OPENAI_TTS`, `AZURE_TTS` |
 

@@ -54,6 +54,14 @@ public abstract class AbstractSegmentingSttProvider implements SpeechToTextProvi
     /** Whether to emit partial transcripts (costly on per-call billed APIs). */
     protected abstract boolean partialsEnabled();
 
+    /**
+     * Minimum utterance length before a pause may close it. Providers with a requests-per-minute quota
+     * (e.g. Groq free tier: 20/min) raise this so short pauses don't burn one request each.
+     */
+    protected long minUtteranceMs() {
+        return 0;
+    }
+
     @Override
     public SttSessionRef startSession(SttSessionConfig config) {
         String id = code() + "-" + UUID.randomUUID();
@@ -141,7 +149,7 @@ public abstract class AbstractSegmentingSttProvider implements SpeechToTextProvi
                     silenceMs += ms;
                 }
                 long duration = Wav.durationMs(current.size(), sampleRate);
-                if (silenceMs >= endSilenceMs || duration >= maxUtteranceMs) {
+                if ((silenceMs >= endSilenceMs && duration >= minUtteranceMs()) || duration >= maxUtteranceMs) {
                     finishUtterance();
                 } else if (partialsEnabled() && !partialInFlight
                         && duration - lastPartialAtMs >= partialIntervalMs) {
