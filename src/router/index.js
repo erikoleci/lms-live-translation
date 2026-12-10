@@ -3,7 +3,11 @@ import { createRouter, createWebHashHistory } from 'vue-router'
 const router = createRouter({
   history: createWebHashHistory(),
   routes: [
-    { path: '/', redirect: '/teacher' },
+    {
+      path: '/',
+      component: () => import('../views/LandingPage.vue'),
+      meta: { title: 'ZANA — Përkthim live për leksione', fullscreen: true },
+    },
     {
       path: '/teacher',
       component: () => import('../views/teacher/TeacherDashboard.vue'),
@@ -65,7 +69,7 @@ const router = createRouter({
       meta: { role: 'admin', title: 'Live Monitor' },
     },
     { path: '/join/:code', redirect: to => `/student/join/${to.params.code}` },
-    { path: '/:pathMatch(.*)*', redirect: '/teacher' },
+    { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
 })
 
