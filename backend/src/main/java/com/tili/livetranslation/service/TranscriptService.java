@@ -85,18 +85,16 @@ public class TranscriptService {
         broadcastService.broadcastToSession(sessionId, new WsEvent(
                 isFinal ? EventType.TRANSCRIPT_FINAL : EventType.TRANSCRIPT_PARTIAL, toPayload(snapshot)));
 
-        // Translate only into the languages connected students are actually reading right now, so a
-        // teacher can leave targets open and every student still picks any language (and switches
-        // anytime). The session's declared targets are added so an export still has them.
+        // Translate only into the languages the teacher chose for this session (bounded, so a lecture
+        // isn't translated into dozens of languages). Partials go only to languages a student is
+        // actually reading right now; finals into every chosen target so switching is instant and the
+        // export is complete. With no targets chosen, nothing is translated: only the spoken text shows.
         Set<String> requested = participantService.requestedLanguages(sessionId);
-        Set<String> targets = new java.util.LinkedHashSet<>(requested);
-        if (isFinal) targets.addAll(snapshot.targetLanguages());
-        for (String target : targets) {
+        for (String target : snapshot.targetLanguages()) {
             if (target.equalsIgnoreCase(snapshot.sourceLanguage())) continue; // no self-translation
             if (isFinal) {
                 translationOrchestrator.translateFinal(snapshot, target);
             } else if (requested.contains(target)) {
-                // partials only for languages someone is actually reading right now (cost/flicker control)
                 translationOrchestrator.translatePartial(snapshot, target);
             }
         }

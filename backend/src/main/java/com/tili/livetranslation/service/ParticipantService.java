@@ -170,9 +170,9 @@ public class ParticipantService {
     }
 
     /** Voice codes are "<lang>-<gender>-<n>"; fall back to the language's first configured voice. */
-    /** A participant may read in any enabled language (the session's source and declared targets included). */
+    /** A participant reads in one of the session's languages: the spoken (source) one or a teacher-chosen target. */
     private boolean isSelectable(LiveSession session, String lang) {
-        return session.selectableLanguages().contains(lang) || settings.enabledTargetLanguages().contains(lang);
+        return session.selectableLanguages().contains(lang);
     }
 
     public String normalizeVoice(String language, String voice) {

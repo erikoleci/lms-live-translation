@@ -77,7 +77,7 @@
 
           <v-autocomplete
             v-model="form.targetLanguages"
-            label="Gjuhët e Studentëve (opsionale)"
+            label="Gjuhët e përkthimit (opsionale)"
             prepend-inner-icon="mdi-translate"
             :items="targetLangItems"
             multiple
@@ -86,7 +86,7 @@
             variant="outlined"
             rounded="lg"
             class="mb-4"
-            hint="Lëre bosh që studentët të zgjedhin çdo gjuhë vetë dhe ta ndërrojnë kur të duan"
+            hint="Zgjidh gjuhët që do të përkthehen; studentët zgjedhin mes tyre. Lëre bosh = shfaqet vetëm gjuha që flet, pa përkthim."
             persistent-hint
           />
 

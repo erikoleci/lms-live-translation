@@ -190,10 +190,8 @@ function statusLabel(s) { return STATUS_LABELS[s] ?? s }
 /** Languages offered by this session (source + targets); all three before the code is known. */
 const languageOptions = computed(() => languages.value)
 const languages = computed(() => {
-  // Students may pick ANY supported language; the session's declared targets just come first.
-  const declared = info.value ? [info.value.sourceLanguage, ...(info.value.targetLanguages ?? [])] : []
-  const all = configStore.targetLanguages?.length ? configStore.targetLanguages : ['SQ', 'EN', 'IT']
-  const codes = [...new Set([...declared, ...all])]
+  // Students pick among the session's languages: the spoken one (original) plus the teacher-chosen targets.
+  const codes = info.value ? [...new Set([info.value.sourceLanguage, ...(info.value.targetLanguages ?? [])])] : ['SQ']
   return codes.map(v => ({ value: v, flag: LANGUAGE_META[v]?.flag ?? '🌐', label: LANGUAGE_META[v]?.label ?? v }))
 })
 

@@ -266,7 +266,15 @@
           <v-badge dot color="success" inline class="mr-1" />LIVE
         </v-chip>
         <v-spacer />
-        <span class="text-caption text-disabled mr-2">{{ segments.length }} segmente</span>
+        <v-select
+          v-if="session.targetLanguages?.length"
+          v-model="previewLang"
+          :items="targetItems"
+          density="compact" variant="solo-filled" flat hide-details
+          class="mr-2" style="max-width:150px"
+          aria-label="Gjuha e përkthimit"
+        />
+        <span class="d-none d-sm-inline text-caption text-disabled mr-2">{{ segments.length }} segmente</span>
         <v-menu>
           <template #activator="{ props: menuProps }">
             <v-btn icon="mdi-download" size="x-small" variant="text" :disabled="!segments.length" v-bind="menuProps" class="mr-1" />
@@ -284,6 +292,10 @@
           <v-icon size="48" color="grey-lighten-2">mdi-text-recognition</v-icon>
           <p class="text-body-2 text-disabled mt-2">Transkripti do të shfaqet këtu sapo të nisë sesioni…</p>
         </div>
+        <div class="d-flex align-center ga-2 px-1 text-caption text-disabled">
+          <div class="flex-1 d-flex align-center ga-1"><LanguageBadge :lang="session.sourceLanguage" /> origjinali</div>
+          <div v-if="session.targetLanguages?.length" class="flex-1 d-flex align-center ga-1"><LanguageBadge :lang="previewLang" /> përkthimi</div>
+        </div>
         <v-sheet
           v-for="seg in segments" :key="seg.id"
           rounded="lg"
@@ -292,18 +304,19 @@
           :style="`border-left: 3px solid ${seg.isFinal ? '#1565C0' : '#ff9800'}`"
           border
         >
-          <div class="d-flex align-center ga-2 mb-1">
+          <div class="d-flex align-center ga-2 mb-2">
             <v-icon size="12" :color="seg.isFinal ? 'success' : 'warning'">{{ seg.isFinal ? 'mdi-check-circle' : 'mdi-loading mdi-spin' }}</v-icon>
-            <span class="text-caption text-disabled mr-1">#{{ seg.sequenceNo }}</span>
+            <span class="text-caption text-disabled">#{{ seg.sequenceNo }}</span>
             <span class="text-caption text-disabled">{{ formatTime(seg.startOffsetMs) }}</span>
-            <v-chip v-if="seg.confidence" size="x-small" variant="text">{{ Math.round((seg.confidence ?? 0) * 100) }}%</v-chip>
           </div>
-          <p class="text-body-2 font-weight-medium ma-0">{{ seg.originalText }}</p>
-          <div v-if="seg.translations?.length" class="d-flex flex-column ga-1 mt-2">
-            <div v-for="tr in seg.translations" :key="tr.id" class="d-flex align-center ga-2">
-              <LanguageBadge :lang="tr.targetLanguage" />
-              <span class="text-caption text-medium-emphasis font-italic">{{ tr.translatedText }}</span>
-            </div>
+          <div class="d-flex ga-3">
+            <p class="flex-1 text-body-2 ma-0">{{ seg.originalText }}</p>
+            <template v-if="session.targetLanguages?.length">
+              <v-divider vertical />
+              <p class="flex-1 text-body-2 font-weight-medium ma-0" :class="translationFor(seg, previewLang) ? '' : 'text-disabled font-italic'">
+                {{ translationFor(seg, previewLang) || '…' }}
+              </p>
+            </template>
           </div>
         </v-sheet>
       </v-sheet>
@@ -373,7 +386,7 @@ import { useDisplay } from 'vuetify'
 import QrcodeVue from 'qrcode.vue'
 import { useSessionStore } from '../../stores/session.js'
 import { useUiStore } from '../../stores/ui.js'
-import { useConfigStore } from '../../stores/config.js'
+import { useConfigStore, LANGUAGE_META } from '../../stores/config.js'
 import { useAudio } from '../../composables/useAudio.js'
 import { useBrowserStt } from '../../composables/useBrowserStt.js'
 import { useLiveEvents } from '../../composables/useLiveEvents.js'
@@ -393,6 +406,16 @@ const configStore = useConfigStore()
 const sessionId = route.params.id
 const session = computed(() => sessionStore.getSession(sessionId))
 const segments = computed(() => sessionStore.getTranscript(sessionId))
+const previewLang = ref(null)
+const targetItems = computed(() => (session.value?.targetLanguages ?? []).map(l => ({
+  value: l, title: `${LANGUAGE_META[l]?.flag ?? ''} ${LANGUAGE_META[l]?.label ?? l}`,
+})))
+watch(() => session.value?.targetLanguages, (t) => {
+  if (t?.length && (!previewLang.value || !t.includes(previewLang.value))) previewLang.value = t[0]
+}, { immediate: true })
+function translationFor(seg, lang) {
+  return seg.translations?.find(t => t.targetLanguage === lang)?.translatedText ?? ''
+}
 const isTerminal = computed(() => ['ENDED', 'FAILED', 'EXPIRED'].includes(session.value?.status))
 const loading = ref(true)
 const loadError = ref(null)
@@ -635,3 +658,7 @@ async function handleEnd() {
   if (await changeState('ENDED')) notify('Sesioni përfundoi. Transkripti u finalizua.')
 }
 </script>
+
+<style scoped>
+.flex-1 { flex: 1 1 0; min-width: 0; }
+</style>

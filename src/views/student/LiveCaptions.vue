@@ -226,11 +226,9 @@ const session = computed(() => sessionStore.getSession(sessionId))
 const segments = computed(() => sessionStore.getTranscript(sessionId))
 const visibleSegments = computed(() => segments.value.slice(-4))
 const languages = computed(() => {
-  // Any supported language; the session's own languages are surfaced first.
+  // The session's languages: the spoken (original) one plus the teacher-chosen targets.
   const s = session.value
-  const declared = s ? [s.sourceLanguage, ...(s.targetLanguages ?? [])] : []
-  const all = configStore.targetLanguages?.length ? configStore.targetLanguages : ['SQ', 'EN', 'IT']
-  return [...new Set([...declared, ...all])]
+  return s ? [...new Set([s.sourceLanguage, ...(s.targetLanguages ?? [])])] : ['SQ']
 })
 
 const selectedLanguage = ref(participant.value?.targetLanguage ?? 'SQ')
