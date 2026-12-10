@@ -64,6 +64,19 @@ class ApiFlowTest {
     }
 
     @Test
+    void createsSessionWithNoTargetLanguages() {
+        // Teacher leaves targets empty; students pick any language later. Must not be a 400.
+        teacher().body(Map.of("title", "Open targets", "sourceLanguage", "SQ"))
+                .post("/api/sessions").then().statusCode(201).body("status", is("CREATED"));
+    }
+
+    @Test
+    void createsSessionWithAutoDetect() {
+        teacher().body(Map.of("title", "Auto", "sourceLanguage", "AUTO", "autoDetectSource", true))
+                .post("/api/sessions").then().statusCode(201);
+    }
+
+    @Test
     void rejectsDisabledLanguagesAndBadTransitions() {
         teacher().body(Map.of("title", "Bad", "sourceLanguage", "ZZ", "targetLanguages", List.of("EN")))
                 .post("/api/sessions").then().statusCode(400);

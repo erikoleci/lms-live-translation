@@ -1,7 +1,6 @@
 package com.tili.livetranslation.dto;
 
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.Size;
 
 import java.util.List;
@@ -10,9 +9,9 @@ import java.util.List;
 public record CreateSessionRequest(
         @NotBlank @Size(max = 255) String title,
         String courseId,
-        @NotBlank String sourceLanguage,          // IT / EN / SQ
+        String sourceLanguage,                    // language code, or AUTO / blank for auto-detect
         boolean autoDetectSource,
-        @NotEmpty List<String> targetLanguages,   // IT / EN / SQ
+        List<String> targetLanguages,             // optional: empty = students pick any language
         String accessMode,                        // OPEN / CLOSED, defaults to OPEN
         Boolean recordingEnabled,
         Boolean studentTranscriptDownloadEnabled,
