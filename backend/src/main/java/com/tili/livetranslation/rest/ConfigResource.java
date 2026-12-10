@@ -38,6 +38,7 @@ public class ConfigResource {
     public Map<String, Object> config() {
         AdminSettingsDto s = settings.get();
         Map<String, Object> out = new HashMap<>();
+        out.put("supportedLanguages", com.tili.livetranslation.provider.support.Languages.ordered());
         out.put("enabledSourceLanguages", s.enabledSourceLanguages());
         out.put("enabledTargetLanguages", s.enabledTargetLanguages());
         out.put("voicesPerLanguage", s.voicesPerLanguage());

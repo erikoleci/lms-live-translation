@@ -21,7 +21,7 @@ import java.util.concurrent.atomic.AtomicReference;
 public class AdminSettingsService {
 
     private static final long CACHE_TTL_MS = 5_000;
-    private static final List<String> ALL_LANGUAGES = List.of("IT", "EN", "SQ");
+    private static final java.util.Set<String> ALL_LANGUAGES = com.tili.livetranslation.provider.support.Languages.codes();
 
     @Inject
     ObjectMapper mapper;
@@ -83,8 +83,8 @@ public class AdminSettingsService {
         Map<String, String> raw = new HashMap<>();
         for (AdminSetting s : AdminSetting.<AdminSetting>listAll()) raw.put(s.key, s.value);
         return new AdminSettingsDto(
-                splitLangs(raw.getOrDefault("enabledSourceLanguages", "IT,EN,SQ")),
-                splitLangs(raw.getOrDefault("enabledTargetLanguages", "IT,EN,SQ")),
+                splitLangs(raw.getOrDefault("enabledSourceLanguages", String.join(",", ALL_LANGUAGES))),
+                splitLangs(raw.getOrDefault("enabledTargetLanguages", String.join(",", ALL_LANGUAGES))),
                 parseVoices(raw.get("voicesPerLanguage")),
                 intOr(raw.get("sessionMaxDurationMinutes"), 240),
                 intOr(raw.get("maxParticipantsPerSession"), 300),

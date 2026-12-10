@@ -65,7 +65,7 @@ class ApiFlowTest {
 
     @Test
     void rejectsDisabledLanguagesAndBadTransitions() {
-        teacher().body(Map.of("title", "Bad", "sourceLanguage", "DE", "targetLanguages", List.of("EN")))
+        teacher().body(Map.of("title", "Bad", "sourceLanguage", "ZZ", "targetLanguages", List.of("EN")))
                 .post("/api/sessions").then().statusCode(400);
         String id = teacher().body(Map.of("title", "T", "sourceLanguage", "EN", "targetLanguages", List.of("IT")))
                 .post("/api/sessions").then().statusCode(201).extract().path("id");
@@ -117,7 +117,7 @@ class ApiFlowTest {
         given().contentType(ContentType.JSON).body(Map.of("targetLanguage", "IT"))
                 .patch("/api/sessions/" + id + "/participants/" + participantId).then().statusCode(403);
         given().contentType(ContentType.JSON).header("X-Participant-Token", studentToken)
-                .body(Map.of("targetLanguage", "DE"))
+                .body(Map.of("targetLanguage", "ZZ"))
                 .patch("/api/sessions/" + id + "/participants/" + participantId).then().statusCode(400);
 
         teacher().get("/api/sessions/" + id + "/participants").then().statusCode(200).body("size()", is(1));

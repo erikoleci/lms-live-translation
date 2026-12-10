@@ -18,19 +18,24 @@
 
       <template #append>
         <div class="d-flex align-center ga-1 pr-2">
-          <div class="d-flex ga-1" role="radiogroup" aria-label="Gjuha e caption-eve">
-            <v-btn
-              v-for="lang in languages" :key="lang"
-              :color="selectedLanguage === lang ? 'primary' : 'default'"
-              :variant="selectedLanguage === lang ? 'flat' : 'text'"
-              size="small" rounded="lg" class="px-2"
-              role="radio" :aria-checked="selectedLanguage === lang" :aria-label="LANGUAGE_META[lang]?.label"
-              @click="selectedLanguage = lang"
-            >
-              <span style="font-size:16px">{{ LANGUAGE_META[lang]?.flag }}</span>
-              <span class="d-none d-sm-inline ml-1 text-caption font-weight-bold">{{ LANGUAGE_META[lang]?.short }}</span>
-            </v-btn>
-          </div>
+          <v-menu>
+            <template #activator="{ props: act }">
+              <v-btn v-bind="act" size="small" variant="tonal" rounded="lg" class="px-2" aria-label="Zgjidh gjuhën e caption-eve">
+                <span style="font-size:16px">{{ LANGUAGE_META[selectedLanguage]?.flag ?? '🌐' }}</span>
+                <span class="ml-1 text-caption font-weight-bold">{{ LANGUAGE_META[selectedLanguage]?.short ?? selectedLanguage }}</span>
+                <v-icon size="16" class="ml-1">mdi-menu-down</v-icon>
+              </v-btn>
+            </template>
+            <v-list density="compact" max-height="360" class="pa-0">
+              <v-text-field v-model="langFilter" density="compact" hide-details variant="solo-filled" flat
+                placeholder="Kërko gjuhë…" prepend-inner-icon="mdi-magnify" class="ma-1" style="min-width:220px" autofocus />
+              <v-list-item v-for="lang in filteredLanguages" :key="lang" :active="selectedLanguage === lang"
+                @click="selectedLanguage = lang; langFilter = ''">
+                <template #prepend><span style="font-size:18px" class="mr-2">{{ LANGUAGE_META[lang]?.flag ?? '🌐' }}</span></template>
+                <v-list-item-title class="text-body-2">{{ LANGUAGE_META[lang]?.label ?? lang }}</v-list-item-title>
+              </v-list-item>
+            </v-list>
+          </v-menu>
 
           <v-divider vertical class="mx-1 d-none d-sm-flex" style="height:24px" />
 
@@ -221,11 +226,15 @@ const session = computed(() => sessionStore.getSession(sessionId))
 const segments = computed(() => sessionStore.getTranscript(sessionId))
 const visibleSegments = computed(() => segments.value.slice(-4))
 const languages = computed(() => {
+  // Any supported language; the session's own languages are surfaced first.
   const s = session.value
-  return s ? [...new Set([s.sourceLanguage, ...(s.targetLanguages ?? [])])] : ['SQ', 'EN', 'IT']
+  const declared = s ? [s.sourceLanguage, ...(s.targetLanguages ?? [])] : []
+  const all = configStore.targetLanguages?.length ? configStore.targetLanguages : ['SQ', 'EN', 'IT']
+  return [...new Set([...declared, ...all])]
 })
 
 const selectedLanguage = ref(participant.value?.targetLanguage ?? 'SQ')
+const langFilter = ref('')
 const audioEnabled = ref(!!participant.value?.audioEnabled)
 const selectedVoice = ref(participant.value?.voiceCode ?? '')
 const captionMode = ref('translated')
@@ -237,6 +246,13 @@ const snack = ref({ show: false, text: '', color: 'success' })
 const voices = ref({})
 
 /** Server TTS when the admin enabled a TTS provider, otherwise the device's own speech synthesis. */
+const filteredLanguages = computed(() => {
+  const q = langFilter.value.trim().toLowerCase()
+  if (!q) return languages.value
+  return languages.value.filter(l => (LANGUAGE_META[l]?.label ?? l).toLowerCase().includes(q)
+    || (LANGUAGE_META[l]?.english ?? '').toLowerCase().includes(q) || l.toLowerCase().includes(q))
+})
+
 const useDeviceVoice = computed(() => configStore.config && !configStore.serverTts)
 const availableVoices = computed(() => {
   if (useDeviceVoice.value) return [{ code: 'device', name: voiceLabel('device'), icon: 'mdi-cellphone-sound' }]

@@ -37,8 +37,9 @@ public class SessionService {
 
     @Transactional
     public LiveSession createSession(String teacherId, CreateSessionRequest req) {
-        String source = req.sourceLanguage().toUpperCase();
-        if (!settings.enabledSourceLanguages().contains(source)) {
+        boolean auto = isAuto(req.sourceLanguage()) || req.autoDetectSource();
+        String source = auto ? defaultSource() : req.sourceLanguage().toUpperCase();
+        if (!auto && !settings.enabledSourceLanguages().contains(source)) {
             throw new BadRequestException("Source language " + source + " is not enabled by the administrator.");
         }
         List<String> targets = normalizeTargets(req.targetLanguages());
@@ -48,7 +49,7 @@ public class SessionService {
         session.teacherId = teacherId;
         session.courseId = req.courseId();
         session.sourceLanguage = source;
-        session.autoDetectSource = req.autoDetectSource();
+        session.autoDetectSource = auto;
         session.targetLanguages = String.join(",", targets);
         session.accessMode = req.accessMode() != null ? AccessMode.valueOf(req.accessMode().toUpperCase()) : AccessMode.OPEN;
         session.recordingEnabled = Boolean.TRUE.equals(req.recordingEnabled()) && settings.allowRecording();
@@ -93,11 +94,17 @@ public class SessionService {
         if (req.title() != null && !req.title().isBlank()) session.title = req.title().trim();
         if (req.targetLanguages() != null) session.targetLanguages = String.join(",", normalizeTargets(req.targetLanguages()));
         if (req.sourceLanguage() != null) {
-            String source = req.sourceLanguage().toUpperCase();
-            if (!settings.enabledSourceLanguages().contains(source)) {
-                throw new BadRequestException("Source language " + source + " is not enabled.");
+            if (isAuto(req.sourceLanguage())) {
+                session.autoDetectSource = true;
+                session.sourceLanguage = defaultSource();
+            } else {
+                String source = req.sourceLanguage().toUpperCase();
+                if (!settings.enabledSourceLanguages().contains(source)) {
+                    throw new BadRequestException("Source language " + source + " is not enabled.");
+                }
+                session.sourceLanguage = source;
+                session.autoDetectSource = false;
             }
-            session.sourceLanguage = source;
         }
         if (req.autoDetectSource() != null) session.autoDetectSource = req.autoDetectSource();
         if (req.accessMode() != null) session.accessMode = AccessMode.valueOf(req.accessMode().toUpperCase());
@@ -175,9 +182,10 @@ public class SessionService {
         return LiveParticipant.countActiveBySession(sessionId);
     }
 
+    /** Targets are optional: when empty, students may pick any enabled language and switch anytime. */
     private List<String> normalizeTargets(List<String> requested) {
         if (requested == null || requested.isEmpty()) {
-            throw new BadRequestException("Select at least one target language.");
+            return List.of();
         }
         Set<String> enabled = settings.enabledTargetLanguages();
         List<String> out = requested.stream().map(String::toUpperCase).distinct().toList();
@@ -185,6 +193,14 @@ public class SessionService {
             if (!enabled.contains(l)) throw new BadRequestException("Target language " + l + " is not enabled.");
         }
         return out;
+    }
+
+    private static boolean isAuto(String code) {
+        return code == null || code.isBlank() || code.equalsIgnoreCase("AUTO");
+    }
+
+    private String defaultSource() {
+        return settings.enabledSourceLanguages().stream().findFirst().orElse("EN");
     }
 
     private String generateUniqueJoinCode() {

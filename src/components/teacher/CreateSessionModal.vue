@@ -55,28 +55,29 @@
             🌍 Gjuhët
           </div>
 
-          <v-select
+          <v-switch
+            v-model="form.autoDetectSource"
+            color="primary" density="compact" class="mb-1"
+            label="Zbulim automatik i gjuhës (STT në server e gjen vetë)"
+            :disabled="!configStore.serverStt"
+            hide-details
+          />
+          <v-autocomplete
             v-model="form.sourceLanguage"
             label="Gjuha e Mësuesit (burim)"
             prepend-inner-icon="mdi-microphone"
             :items="languageItems"
+            :disabled="form.autoDetectSource"
             variant="outlined"
             rounded="lg"
-            class="mb-1"
-            hint="Gjuha në të cilën do të flisni"
+            class="mb-3 mt-2"
+            :hint="form.autoDetectSource ? 'Do të zbulohet automatikisht ndërsa flisni' : 'Gjuha në të cilën do të flisni'"
             persistent-hint
           />
-          <v-switch
-            v-model="form.autoDetectSource"
-            color="primary" density="compact" class="mb-2"
-            label="Zbulim automatik i gjuhës (vetëm me STT në server)"
-            :disabled="!configStore.serverStt"
-            hide-details
-          />
 
-          <v-select
+          <v-autocomplete
             v-model="form.targetLanguages"
-            label="Gjuhët e Studentëve (target)"
+            label="Gjuhët e Studentëve (opsionale)"
             prepend-inner-icon="mdi-translate"
             :items="targetLangItems"
             multiple
@@ -85,8 +86,7 @@
             variant="outlined"
             rounded="lg"
             class="mb-4"
-            :rules="[r => r.length > 0 || 'Zgjidhni të paktën një gjuhë']"
-            hint="Studentët do të shohin caption-et në këto gjuhë"
+            hint="Lëre bosh që studentët të zgjedhin çdo gjuhë vetë dhe ta ndërrojnë kur të duan"
             persistent-hint
           />
 
@@ -193,7 +193,7 @@ function defaults() {
     courseId: workspaceStore.courses[0]?.id ?? null,
     sourceLanguage: 'IT',
     autoDetectSource: false,
-    targetLanguages: ['EN', 'SQ'],
+    targetLanguages: [],
     accessMode: 'OPEN',
     maxParticipants: configStore.config?.maxParticipantsPerSession ?? 300,
     recordingEnabled: false,
@@ -211,7 +211,6 @@ const languageItems = computed(() => configStore.sourceLanguages.map(langItem))
 const targetLangItems = computed(() => configStore.targetLanguages.filter(l => l !== form.value.sourceLanguage).map(langItem))
 watch(() => form.value.sourceLanguage, (src) => {
   form.value.targetLanguages = form.value.targetLanguages.filter(l => l !== src)
-  if (!form.value.targetLanguages.length) form.value.targetLanguages = configStore.targetLanguages.filter(l => l !== src)
 })
 
 const accessModes = [
@@ -230,7 +229,8 @@ async function submit() {
   saving.value = true
   error.value = ''
   try {
-    const session = await sessionStore.createSession({ ...form.value, title: form.value.title.trim() })
+    const payload = { ...form.value, title: form.value.title.trim(), sourceLanguage: form.value.autoDetectSource ? 'AUTO' : form.value.sourceLanguage }
+    const session = await sessionStore.createSession(payload)
     model.value = false
     resetForm()
     emit('created', session.id)

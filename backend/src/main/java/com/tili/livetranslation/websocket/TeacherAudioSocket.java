@@ -155,16 +155,21 @@ public class TeacherAudioSocket {
         if (p.stt != null) return;
         List<Candidate<SpeechToTextProvider>> chain = providerRegistry.sttChain(p.sessionId, p.sourceLanguage);
         if (chain.isEmpty()) return; // browser STT (teacher-text) is used instead
-        SpeechToTextProvider stt = chain.get(0).provider();
-        try {
-            SttSessionRef ref = stt.startSession(new SttSessionConfig(p.sessionId, p.sourceLanguage, p.autoDetect,
-                    "PCM16", SAMPLE_RATE));
-            stt.onPartialTranscript(ref, e -> record(p, e));
-            stt.onFinalTranscript(ref, e -> record(p, e));
-            p.sttRef = ref;
-            p.stt = stt;
-        } catch (Exception e) {
-            LOG.warnf("Could not start STT %s: %s", stt.code(), e.getMessage());
+        // Try providers in priority order; if the first (e.g. a streaming provider) cannot open, fall back.
+        for (Candidate<SpeechToTextProvider> candidate : chain) {
+            SpeechToTextProvider stt = candidate.provider();
+            try {
+                SttSessionRef ref = stt.startSession(new SttSessionConfig(p.sessionId, p.sourceLanguage, p.autoDetect,
+                        "PCM16", SAMPLE_RATE));
+                stt.onPartialTranscript(ref, e -> record(p, e));
+                stt.onFinalTranscript(ref, e -> record(p, e));
+                p.sttRef = ref;
+                p.stt = stt;
+                LOG.infof("STT provider %s started for session %s", stt.code(), p.sessionId);
+                return;
+            } catch (Exception e) {
+                LOG.warnf("Could not start STT %s: %s - trying next", stt.code(), e.getMessage());
+            }
         }
     }
 

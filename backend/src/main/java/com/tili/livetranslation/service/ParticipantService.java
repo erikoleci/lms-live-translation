@@ -62,8 +62,8 @@ public class ParticipantService {
             throw new BadRequestException("Please accept the AI processing notice before joining.");
         }
         String lang = req.targetLanguage().toUpperCase();
-        if (!session.selectableLanguages().contains(lang)) {
-            throw new BadRequestException("Language " + lang + " is not enabled for this session.");
+        if (!isSelectable(session, lang)) {
+            throw new BadRequestException("Language " + lang + " is not available.");
         }
         long joined = LiveParticipant.countActiveBySession(sessionId);
         if (joined >= session.maxParticipants) {
@@ -110,8 +110,8 @@ public class ParticipantService {
         LiveSession session = sessionService.getOrThrow(sessionId);
         if (req.targetLanguage() != null) {
             String lang = req.targetLanguage().toUpperCase();
-            if (!session.selectableLanguages().contains(lang)) {
-                throw new BadRequestException("Language " + lang + " is not enabled for this session.");
+            if (!isSelectable(session, lang)) {
+                throw new BadRequestException("Language " + lang + " is not available.");
             }
             p.targetLanguage = lang;
         }
@@ -170,6 +170,11 @@ public class ParticipantService {
     }
 
     /** Voice codes are "<lang>-<gender>-<n>"; fall back to the language's first configured voice. */
+    /** A participant may read in any enabled language (the session's source and declared targets included). */
+    private boolean isSelectable(LiveSession session, String lang) {
+        return session.selectableLanguages().contains(lang) || settings.enabledTargetLanguages().contains(lang);
+    }
+
     public String normalizeVoice(String language, String voice) {
         String prefix = language.toLowerCase() + "-";
         if (voice != null && voice.toLowerCase().startsWith(prefix)) return voice.toLowerCase();

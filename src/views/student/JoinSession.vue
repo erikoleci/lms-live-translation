@@ -62,30 +62,27 @@
         <div class="text-caption font-weight-bold text-medium-emphasis text-uppercase mb-3" style="letter-spacing:0.8px">
           🌍 Gjuha e Caption-eve
         </div>
-        <v-row class="mb-5" no-gutters>
-          <v-col v-for="lang in languages" :key="lang.value" cols="4" class="pa-1">
-            <v-card
-              :color="form.language === lang.value ? 'primary' : 'default'"
-              :variant="form.language === lang.value ? 'flat' : 'outlined'"
-              rounded="xl"
-              class="text-center pa-3 cursor-pointer"
-              style="transition: all 0.2s"
-              role="radio"
-              tabindex="0"
-              :aria-checked="form.language === lang.value"
-              :aria-label="lang.label"
-              @click="form.language = lang.value"
-              @keydown.enter.prevent="form.language = lang.value"
-              @keydown.space.prevent="form.language = lang.value"
-            >
-              <div style="font-size:28px">{{ lang.flag }}</div>
-              <div class="text-caption font-weight-bold mt-1"
-                :class="form.language === lang.value ? 'text-white' : ''">
-                {{ lang.label }}
-              </div>
-            </v-card>
-          </v-col>
-        </v-row>
+        <v-autocomplete
+          v-model="form.language"
+          :items="languageOptions"
+          item-title="label"
+          item-value="value"
+          variant="outlined"
+          rounded="xl"
+          prepend-inner-icon="mdi-translate"
+          label="Gjuha jote"
+          hide-details
+          class="mb-4"
+        >
+          <template #selection="{ item }">
+            <span style="font-size:18px" class="mr-2">{{ item.raw?.flag }}</span>{{ item.raw?.label ?? item.title }}
+          </template>
+          <template #item="{ props: ip, item }">
+            <v-list-item v-bind="ip" :title="item.raw?.label ?? item.title">
+              <template #prepend><span style="font-size:18px" class="mr-2">{{ item.raw?.flag }}</span></template>
+            </v-list-item>
+          </template>
+        </v-autocomplete>
 
         <v-switch v-model="form.audioEnabled" color="primary" density="compact" hide-details class="mb-1"
           label="Dua edhe audio të përkthyer (zë i gjeneruar nga AI)" />
@@ -170,7 +167,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useSessionStore } from '../../stores/session.js'
 import { useParticipantStore } from '../../stores/participant.js'
-import { LANGUAGE_META } from '../../stores/config.js'
+import { LANGUAGE_META, useConfigStore } from '../../stores/config.js'
 import { sessionApi } from '../../services/sessionApi.js'
 import { apiErrorMessage } from '../../services/api.js'
 
@@ -178,6 +175,7 @@ const route = useRoute()
 const router = useRouter()
 const sessionStore = useSessionStore()
 const participantStore = useParticipantStore()
+const configStore = useConfigStore()
 
 const joining = ref(false)
 const errorDialog = ref(false)
@@ -190,9 +188,13 @@ const STATUS_LABELS = { CREATED: 'Ende pa filluar', WAITING: 'Duke pritur mësue
 function statusLabel(s) { return STATUS_LABELS[s] ?? s }
 
 /** Languages offered by this session (source + targets); all three before the code is known. */
+const languageOptions = computed(() => languages.value)
 const languages = computed(() => {
-  const codes = info.value ? [info.value.sourceLanguage, ...info.value.targetLanguages] : ['SQ', 'EN', 'IT']
-  return [...new Set(codes)].map(v => ({ value: v, flag: LANGUAGE_META[v]?.flag ?? '🌐', label: LANGUAGE_META[v]?.label ?? v }))
+  // Students may pick ANY supported language; the session's declared targets just come first.
+  const declared = info.value ? [info.value.sourceLanguage, ...(info.value.targetLanguages ?? [])] : []
+  const all = configStore.targetLanguages?.length ? configStore.targetLanguages : ['SQ', 'EN', 'IT']
+  const codes = [...new Set([...declared, ...all])]
+  return codes.map(v => ({ value: v, flag: LANGUAGE_META[v]?.flag ?? '🌐', label: LANGUAGE_META[v]?.label ?? v }))
 })
 
 let lookupTimer = null
@@ -214,6 +216,7 @@ async function lookup() {
 }
 
 onMounted(async () => {
+  configStore.load()
   // Rejoin after a page reload with the same participant/token instead of joining twice
   if (route.params.code) {
     form.value.code = String(route.params.code).toUpperCase()

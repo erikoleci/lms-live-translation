@@ -1,12 +1,8 @@
 package com.tili.livetranslation.provider.support;
 
-import java.util.Map;
 
 /** Maps the app's IT/EN/SQ codes to the formats different vendors expect. */
 public final class LanguageCodes {
-
-    private static final Map<String, String> BCP47 = Map.of("IT", "it-IT", "EN", "en-US", "SQ", "sq-AL");
-    private static final Map<String, String> NAMES = Map.of("IT", "Italian", "EN", "English", "SQ", "Albanian");
 
     private LanguageCodes() {}
 
@@ -15,23 +11,25 @@ public final class LanguageCodes {
         return code == null ? null : code.toLowerCase();
     }
 
-    /** "IT" -> "it-IT" */
+    /** "IT" -> "it-IT" (best effort; falls back to the lowercase code). */
     public static String bcp47(String code) {
-        return code == null ? null : BCP47.getOrDefault(code.toUpperCase(), code.toLowerCase());
+        if (code == null) return null;
+        String c = code.toLowerCase();
+        return switch (code.toUpperCase()) {
+            case "EN" -> "en-US"; case "ZH" -> "zh-CN"; case "SQ" -> "sq-AL";
+            case "UK" -> "uk-UA"; case "EL" -> "el-GR"; case "CS" -> "cs-CZ";
+            case "JA" -> "ja-JP"; case "KO" -> "ko-KR"; case "AR" -> "ar-SA";
+            default -> c + "-" + code.toUpperCase();
+        };
     }
 
     public static String englishName(String code) {
-        return code == null ? "" : NAMES.getOrDefault(code.toUpperCase(), code);
+        return Languages.englishName(code);
     }
 
     /** "it" / "italian" / "it-IT" -> "IT" (null when unknown). */
     public static String fromAny(String value) {
-        if (value == null || value.isBlank()) return null;
-        String v = value.trim().toLowerCase();
-        if (v.startsWith("it")) return "IT";
-        if (v.startsWith("en")) return "EN";
-        if (v.startsWith("sq") || v.startsWith("alb")) return "SQ";
-        return null;
+        return Languages.fromAny(value);
     }
 
     /** "it-female-1" -> "female" */

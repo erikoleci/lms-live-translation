@@ -85,8 +85,13 @@ public class TranscriptService {
         broadcastService.broadcastToSession(sessionId, new WsEvent(
                 isFinal ? EventType.TRANSCRIPT_FINAL : EventType.TRANSCRIPT_PARTIAL, toPayload(snapshot)));
 
-        Set<String> requested = isFinal ? Set.of() : participantService.requestedLanguages(sessionId);
-        for (String target : snapshot.targetLanguages()) {
+        // Translate only into the languages connected students are actually reading right now, so a
+        // teacher can leave targets open and every student still picks any language (and switches
+        // anytime). The session's declared targets are added so an export still has them.
+        Set<String> requested = participantService.requestedLanguages(sessionId);
+        Set<String> targets = new java.util.LinkedHashSet<>(requested);
+        if (isFinal) targets.addAll(snapshot.targetLanguages());
+        for (String target : targets) {
             if (target.equalsIgnoreCase(snapshot.sourceLanguage())) continue; // no self-translation
             if (isFinal) {
                 translationOrchestrator.translateFinal(snapshot, target);
