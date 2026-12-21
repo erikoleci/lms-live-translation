@@ -1,7 +1,6 @@
 <template>
   <v-app :theme="uiStore.darkMode ? 'dark' : 'light'">
 
-    <!-- MOBILE TOP BAR -->
     <v-app-bar v-if="!isFullscreen" color="primary" elevation="0" height="56" class="d-lg-none">
       <v-app-bar-nav-icon color="white" @click="mobileDrawer = !mobileDrawer" />
       <v-app-bar-title>
@@ -16,7 +15,6 @@
       </template>
     </v-app-bar>
 
-    <!-- SIDEBAR -->
     <v-navigation-drawer
       v-if="!isFullscreen"
       v-model="sidebarOpen"
@@ -25,7 +23,7 @@
       width="240"
       border="e"
     >
-      <!-- Logo row -->
+      
       <v-list-item class="py-3 px-4" style="min-height:64px">
         <template #prepend>
           <v-avatar color="primary" size="36" rounded="lg" class="mr-3">
@@ -46,7 +44,6 @@
 
       <v-list nav density="compact" class="pt-2">
 
-        <!-- TEACHER -->
         <v-list-subheader class="text-caption font-weight-bold mt-2 mb-1" style="letter-spacing:0.8px">
           <v-icon size="13" color="primary" class="mr-1">mdi-human-male-board</v-icon>
           TEACHER
@@ -59,7 +56,6 @@
 
         <v-divider class="my-2" />
 
-        <!-- STUDENT -->
         <v-list-subheader class="text-caption font-weight-bold mb-1" style="letter-spacing:0.8px">
           <v-icon size="13" color="teal" class="mr-1">mdi-school</v-icon>
           STUDENT
@@ -72,7 +68,6 @@
 
         <v-divider class="my-2" />
 
-        <!-- ADMIN -->
         <v-list-subheader class="text-caption font-weight-bold mb-1" style="letter-spacing:0.8px">
           <v-icon size="13" color="orange" class="mr-1">mdi-shield-account</v-icon>
           ADMIN
@@ -84,7 +79,6 @@
         />
       </v-list>
 
-      <!-- Workspace chip -->
       <template #append>
         <v-divider />
         <div class="pa-3">
@@ -98,7 +92,6 @@
       </template>
     </v-navigation-drawer>
 
-    <!-- MAIN CONTENT -->
     <v-main>
       <router-view v-slot="{ Component }">
         <v-fade-transition mode="out-in">
