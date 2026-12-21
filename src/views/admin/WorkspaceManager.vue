@@ -11,7 +11,6 @@
     </div>
 
     <v-row>
-      <!-- Workspace list -->
       <v-col cols="12" md="4">
         <v-card rounded="xl" elevation="0" border>
           <v-card-title class="text-body-1 font-weight-bold pt-4 px-4">
@@ -41,7 +40,6 @@
         </v-card>
       </v-col>
 
-      <!-- Classes -->
       <v-col cols="12" md="8">
         <v-card rounded="xl" elevation="0" border>
           <v-card-title class="text-body-1 font-weight-bold pt-4 px-4 d-flex align-center">
@@ -97,7 +95,6 @@
       </v-col>
     </v-row>
 
-    <!-- Create Workspace Dialog -->
     <v-dialog v-model="showCreateWs" max-width="440" persistent>
       <v-card rounded="xl">
         <v-card-title class="pt-6 px-6 d-flex align-center gap-2">
@@ -117,7 +114,6 @@
       </v-card>
     </v-dialog>
 
-    <!-- Create Class Dialog -->
     <v-dialog v-model="showCreateClass" max-width="440" persistent>
       <v-card rounded="xl">
         <v-card-title class="pt-6 px-6 d-flex align-center gap-2">
@@ -137,7 +133,6 @@
       </v-card>
     </v-dialog>
 
-    <!-- Delete Confirm -->
     <v-dialog v-model="deleteDialog" max-width="380">
       <v-card rounded="xl">
         <v-card-text class="pa-6 text-center">
