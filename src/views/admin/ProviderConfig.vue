@@ -36,7 +36,6 @@
       </v-col>
     </v-row>
 
-    <!-- Fallback chain -->
     <v-card rounded="xl" elevation="0" border class="mt-6">
       <v-card-title class="text-body-1 font-weight-bold pt-4 px-4">
         <v-icon start color="primary">mdi-backup-restore</v-icon>
@@ -64,7 +63,6 @@
       </v-card-text>
     </v-card>
 
-    <!-- Edit dialog -->
     <v-dialog v-model="editDialog" max-width="500">
       <v-card rounded="xl" v-if="editProvider">
         <v-card-title class="pt-6 px-6"><v-icon start color="primary">mdi-pencil</v-icon>Edit Provider</v-card-title>
