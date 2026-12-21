@@ -6,7 +6,6 @@
   >
     <v-card rounded="xl" elevation="6" max-width="460" width="100%">
 
-      <!-- Header -->
       <v-sheet
         color="primary"
         rounded="t-xl"
@@ -66,7 +65,6 @@
       </v-card-text>
     </v-card>
 
-    <!-- Error dialog -->
     <v-dialog v-model="errorDialog" max-width="360">
       <v-card rounded="xl">
         <v-card-text class="pa-6 text-center">
