@@ -1,7 +1,6 @@
 <template>
   <v-layout>
 
-    <!-- APP BAR -->
     <v-app-bar flat border="b" height="56" density="compact">
       <v-avatar color="primary" size="28" rounded="lg" class="ml-3">
         <v-icon color="white" size="15">mdi-translate</v-icon>
@@ -16,7 +15,6 @@
 
       <template #append>
         <div class="d-flex align-center gap-1 pr-1">
-          <!-- Language toggle -->
           <v-btn-toggle
             v-model="selectedLanguage"
             mandatory density="compact"
@@ -48,7 +46,6 @@
       </template>
     </v-app-bar>
 
-    <!-- SETTINGS DRAWER — desktop only -->
     <v-navigation-drawer
       v-if="!smAndDown"
       v-model="showSettings"
@@ -77,20 +74,18 @@
       />
     </v-navigation-drawer>
 
-    <!-- MAIN CAPTION AREA -->
     <v-main>
       <v-sheet
         :color="uiStore.darkMode ? 'grey-darken-4' : 'grey-lighten-4'"
         class="d-flex flex-column overflow-hidden"
         style="height:100%"
       >
-        <!-- Empty waiting state -->
+        
         <div v-if="!segments.length" class="d-flex flex-column align-center justify-center flex-grow-1">
           <v-progress-circular indeterminate color="primary" size="48" class="mb-4" />
           <p class="text-body-2 text-medium-emphasis">Waiting for the teacher to start speaking…</p>
         </div>
 
-        <!-- Caption blocks -->
         <div v-else class="d-flex flex-column justify-end pa-4 pa-sm-6 h-100 overflow-hidden">
           <v-slide-y-reverse-transition group>
             <v-sheet
@@ -116,7 +111,6 @@
       </v-sheet>
     </v-main>
 
-    <!-- MOBILE bottom-sheet settings -->
     <v-bottom-sheet v-if="smAndDown" v-model="showSettings" :inset="false">
       <v-sheet rounded="t-xl" max-height="80vh" class="overflow-y-auto">
         <v-list-item class="py-3">
@@ -140,7 +134,6 @@
       </v-sheet>
     </v-bottom-sheet>
 
-    <!-- Audio indicator -->
     <v-chip
       v-if="audioEnabled"
       color="black"
