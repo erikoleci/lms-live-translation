@@ -29,7 +29,6 @@
       </div>
     </div>
 
-    <!-- KPI row -->
     <v-row class="mb-4 mb-sm-6">
       <v-col v-for="kpi in kpis" :key="kpi.label" cols="6" sm="3">
         <v-card rounded="xl" elevation="0" border class="pa-4 text-center">
@@ -40,7 +39,6 @@
       </v-col>
     </v-row>
 
-    <!-- Classes table -->
     <v-card rounded="xl" elevation="0" border class="mb-4 mb-sm-6">
       <v-card-title class="text-body-1 font-weight-bold pt-4 px-4">
         <v-icon start color="primary">mdi-google-classroom</v-icon>
@@ -96,7 +94,6 @@
       </v-card-text>
     </v-card>
 
-    <!-- Trend chart -->
     <v-card rounded="xl" elevation="0" border>
       <v-card-title class="text-body-1 font-weight-bold pt-4 px-4">
         <v-icon start color="primary">mdi-chart-line</v-icon>
@@ -126,7 +123,6 @@
           </div>
         </div>
 
-        <!-- Legend -->
         <div class="d-flex flex-wrap gap-3 mt-4">
           <div v-for="cls in workspaceClasses" :key="cls.id" class="d-flex align-center gap-1">
             <span class="rounded-circle d-inline-block" style="width:10px;height:10px" :style="`background:${barColor(cls.id)}`" />
