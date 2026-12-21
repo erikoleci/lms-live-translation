@@ -11,7 +11,6 @@
       </v-btn>
     </div>
 
-    <!-- KPI row -->
     <v-row class="mb-4 mb-sm-6">
       <v-col v-for="kpi in kpis" :key="kpi.label" cols="6" sm="3">
         <v-card rounded="xl" elevation="0" border class="pa-3 pa-sm-4">
@@ -27,12 +26,10 @@
     </v-row>
 
     <v-row>
-      <!-- Usage chart -->
       <v-col cols="12" md="8">
         <UsageChart :stats="providerStore.usageStats" />
       </v-col>
 
-      <!-- Provider health -->
       <v-col cols="12" md="4">
         <v-card rounded="xl" elevation="0" border height="100%">
           <v-card-title class="text-body-1 font-weight-bold pt-4 px-4">
@@ -73,7 +70,7 @@
     </v-row>
 
     <v-row class="mt-2">
-      <!-- Languages -->
+
       <v-col cols="12" sm="6">
         <v-card rounded="xl" elevation="0" border>
           <v-card-title class="text-body-1 font-weight-bold pt-4 px-4">
@@ -101,7 +98,7 @@
         </v-card>
       </v-col>
 
-      <!-- Policy -->
+ 
       <v-col cols="12" sm="6">
         <v-card rounded="xl" elevation="0" border>
           <v-card-title class="text-body-1 font-weight-bold pt-4 px-4">
