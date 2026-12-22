@@ -246,7 +246,7 @@
         <span class="d-none d-sm-inline text-caption text-disabled mr-2">{{ segments.length }} segmente</span>
         <v-menu v-if="smAndDown">
           <template #activator="{ props: menuProps }">
-            <v-btn icon="mdi-download" size="x-small" variant="text" :disabled="!segments.length" v-bind="menuProps" class="mr-1" />
+            <v-btn icon="mdi-download" aria-label="Shkarko transkriptin" size="x-small" variant="text" :disabled="!segments.length" v-bind="menuProps" class="mr-1" />
           </template>
           <v-list density="compact" rounded="lg">
             <v-list-item prepend-icon="mdi-file-document-outline" title="Shkarko .txt" @click="downloadTranscript('txt')" />
@@ -608,7 +608,7 @@ async function handleEnd() {
 
 <style scoped>
 .talk { gap: 10px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); }
-.qr { background: #fff; border-radius: 12px; padding: 8px; max-width: 360px; margin: 0 auto; }
+.qr { background: #fff; border-radius: 12px; padding: 8px; max-width: min(360px, 40dvh); margin: 0 auto; }
 .qr :deep(canvas) { width: 100% !important; height: auto !important; display: block; }
 .qr__code { font: 700 2.5rem/1.2 var(--z-display); letter-spacing: .14em; margin-top: 14px !important; }
 </style>

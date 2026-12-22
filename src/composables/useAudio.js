@@ -22,6 +22,7 @@ export function useAudio(sessionId, getTeacherToken) {
   const pipeline = ref({ serverStt: false, recording: false, ready: false })
   const supported = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia
 
+  let attempt = 0 // stop() during the permission prompt cancels that start()
   let stream = null
   let ctx = null
   let analyser = null
@@ -42,8 +43,10 @@ export function useAudio(sessionId, getTeacherToken) {
       error.value = 'Ky shfletues nuk e mbështet mikrofonin.'
       return false
     }
+    const mine = ++attempt
+    let granted
     try {
-      stream = await navigator.mediaDevices.getUserMedia({
+      granted = await navigator.mediaDevices.getUserMedia({
         audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
         video: false,
       })
@@ -53,6 +56,11 @@ export function useAudio(sessionId, getTeacherToken) {
         : e.name === 'NotFoundError' ? 'Nuk u gjet asnjë mikrofon.' : `Gabim mikrofoni: ${e.message}`
       return false
     }
+    if (mine !== attempt) {
+      granted.getTracks().forEach(t => t.stop())
+      return false
+    }
+    stream = granted
     ctx = new (window.AudioContext || window.webkitAudioContext)()
     source = ctx.createMediaStreamSource(stream)
     analyser = ctx.createAnalyser()
@@ -61,7 +69,7 @@ export function useAudio(sessionId, getTeacherToken) {
 
     // ScriptProcessor is deprecated but universally available and needs no extra worklet file.
     processor = ctx.createScriptProcessor(4096, 1, 1)
-    processor.onaudioprocess = (e) => onAudio(e.inputBuffer.getChannelData(0), ctx.sampleRate)
+    processor.onaudioprocess = (e) => onAudio(e.inputBuffer.getChannelData(0), e.inputBuffer.sampleRate)
     source.connect(processor)
     const sink = ctx.createGain()
     sink.gain.value = 0
@@ -135,6 +143,7 @@ export function useAudio(sessionId, getTeacherToken) {
   }
 
   function stop() {
+    attempt++
     cancelAnimationFrame(raf)
     try { processor?.disconnect(); source?.disconnect() } catch { /* noop */ }
     stream?.getTracks().forEach(t => t.stop())

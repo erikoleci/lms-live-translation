@@ -117,7 +117,7 @@
             </p>
             <p class="text-body-2 text-medium-emphasis">Caption-et do të shfaqen këtu automatikisht</p>
           </div>
-          <v-chip :color="LANGUAGE_META[selectedLanguage]?.color" variant="flat" prepend-icon="mdi-translate" size="large">
+          <v-chip color="primary" variant="tonal" prepend-icon="mdi-translate" size="large">
             Duke parë: {{ LANGUAGE_META[selectedLanguage]?.label }}
           </v-chip>
         </div>

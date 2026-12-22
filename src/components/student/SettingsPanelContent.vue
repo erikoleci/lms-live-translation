@@ -47,7 +47,6 @@
     <v-card rounded="xl" elevation="0" border class="d-sm-none">
       <v-card-text class="px-4 py-2">
         <v-switch :model-value="uiStore.darkMode" label="Pamje e errët" color="primary" density="compact" hide-details @update:model-value="uiStore.toggleDarkMode()" />
-        <v-switch :model-value="uiStore.highContrastMode" label="Kontrast i lartë" color="primary" density="compact" hide-details @update:model-value="uiStore.toggleHighContrast()" />
       </v-card-text>
     </v-card>
 

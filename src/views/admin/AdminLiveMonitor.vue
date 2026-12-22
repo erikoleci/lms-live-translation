@@ -73,7 +73,7 @@ const socket = useWebSocket(async () => {
 })
 
 socket.on('*', (event, p) => {
-  if (event === 'HEARTBEAT') return
+  if (event === 'HEARTBEAT' || event.startsWith('__')) return
   if (event === 'TRANSCRIPT_FINAL') counts.value.segments++
   if (event === 'TRANSLATION_FINAL') counts.value.translations++
   if (event === 'TTS_AUDIO_CHUNK_READY') counts.value.tts++

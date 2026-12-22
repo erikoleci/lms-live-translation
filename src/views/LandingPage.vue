@@ -202,7 +202,8 @@ h3 { font: 650 1.25rem/1.3 var(--z-display); margin: 0 0 6px; }
 
 .foot { border-top: 1px solid var(--z-line); }
 .foot__in { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 32px; padding-block: 28px; }
-.foot nav { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-right: auto; }
+.foot nav a { padding: 10px 0; }
+.foot nav { display: flex; flex-wrap: wrap; gap: 0 24px; margin-right: auto; }
 
 @media (max-width: 960px) {
   .nav__links { display: none; }

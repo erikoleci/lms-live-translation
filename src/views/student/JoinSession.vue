@@ -139,7 +139,7 @@
 .join__card { width: 100%; max-width: 460px; border: 1px solid var(--z-line); }
 .join__title { font: 700 1.875rem/1.2 var(--z-display); margin: 0 0 6px; }
 .join__code :deep(input) { font-size: 1.375rem; font-weight: 700; letter-spacing: .16em; }
-.join__staff { color: var(--z-blue); font-weight: 600; }
+.join__staff { display: inline-block; padding: 10px 4px; color: var(--z-blue); font-weight: 600; }
 </style>
 
 <script setup>

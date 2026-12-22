@@ -38,7 +38,7 @@
       <nav v-if="!lgAndUp" class="tabbar" aria-label="Menyja kryesore">
         <router-link v-for="item in tabs" :key="item.to" :to="item.to" class="tabbar__item"
           :class="{ 'tabbar__item--on': item.exact ? route.path === item.to : route.path.startsWith(item.to) }">
-          <v-icon size="24">{{ item.icon }}</v-icon><span>{{ item.label }}</span>
+          <v-icon size="24">{{ item.icon }}</v-icon><span>{{ item.short ?? item.label }}</span>
         </router-link>
         <button type="button" class="tabbar__item" :aria-expanded="drawer" @click="drawer = !drawer">
           <v-icon size="24">mdi-menu</v-icon><span>Më shumë</span>
@@ -74,7 +74,7 @@ watch([lgAndUp, () => route.fullPath], () => { drawer.value = lgAndUp.value })
 
 const showMenu = computed(() => !!auth.user && !!route.meta.roles && !route.meta.bare)
 
-const OVERVIEW = { to: '/admin', icon: 'mdi-view-dashboard-outline', label: 'Përmbledhje', exact: true }
+const OVERVIEW = { to: '/admin', icon: 'mdi-view-dashboard-outline', label: 'Përmbledhje', short: 'Kreu', exact: true }
 const TEACHERS = { to: '/admin/teachers', icon: 'mdi-human-male-board', label: 'Mësuesit' }
 const SESSIONS = { to: '/admin/sessions', icon: 'mdi-broadcast', label: 'Sesionet' }
 const STATS = { to: '/admin/stats', icon: 'mdi-chart-bar', label: 'Statistikat' }
@@ -108,7 +108,7 @@ router.isReady().then(() => auth.refresh()).catch(() => {})
 <style scoped>
 .brand { display: flex; align-items: center; gap: 10px; padding: 20px 20px 16px; color: var(--z-ink); text-decoration: none; font: 750 1.25rem/1 var(--z-display); }
 .brand img { border-radius: 9px; }
-.brand--bar { padding: 0 16px; font-size: 1.125rem; }
+.brand--bar { padding: 8px 16px; font-size: 1.125rem; }
 .account { padding: 14px 12px 12px; border-top: 1px solid var(--z-line); }
 .account__name { font-weight: 650; padding: 0 8px; }
 .account__meta { color: var(--z-soft); font-size: .8125rem; padding: 0 8px; }
