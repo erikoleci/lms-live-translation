@@ -102,7 +102,7 @@ public class UsageStatsService {
         out.put("daily", new ArrayList<>(days.values()));
 
         @SuppressWarnings("unchecked")
-        List<Object[]> langs = em.createNativeQuery("""
+        List<Object[]> langs = query("""
                 select p.target_language, count(*) from live_participant p join live_session s on s.id = p.session_id
                 where s.created_at >= :since {scope} group by 1 order by 2 desc
                 """, since, teacherIds).getResultList();
