@@ -122,6 +122,14 @@ class AccountFlowTest {
     }
 
     @Test
+    void demoAccountsWorkWithoutPasswordChange() {
+        String admin = login("demo-admin@zana.test", "Demo-A1").path("token");
+        as(admin).get("/api/users").then().statusCode(200).body("email", hasItem("demo-teacher@zana.test"));
+        String teacher = login("Demo-Teacher@zana.test", "Demo-T1").path("token");
+        as(teacher).get("/api/sessions").then().statusCode(200);
+    }
+
+    @Test
     void guessingIsSlowedDown() {
         String mail = email("nobody");
         for (int i = 0; i < 8; i++) {

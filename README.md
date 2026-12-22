@@ -77,6 +77,8 @@ Notes:
   until then the account can do nothing else. Nothing is e-mailed automatically.
 * Disabling an account or resetting its password takes effect on the next request. Disabling an admin also
   locks out its teachers. Accounts with sessions or teachers can be disabled, not deleted.
+* `ZANA_DEMO_ACCOUNTS` creates trial accounts at startup (format in `DemoAccounts.java`, hashed passwords only).
+  Empty it and change or disable those accounts before real use.
 * Lost superadmin password: set a new `ZANA_SUPERADMIN_PASSWORD` and `ZANA_SUPERADMIN_RESET=true`, restart,
   sign in, then remove the reset variable.
 * Endpoints: `/api/auth/login`, `/api/auth/me`, `/api/auth/change-password`, `/api/users`.
