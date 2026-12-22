@@ -43,6 +43,14 @@
       </v-card-text>
     </v-card>
 
+    <!-- Appearance (these buttons don't fit in the top bar on phones) -->
+    <v-card rounded="xl" elevation="0" border class="d-sm-none">
+      <v-card-text class="px-4 py-2">
+        <v-switch :model-value="uiStore.darkMode" label="Pamje e errët" color="primary" density="compact" hide-details @update:model-value="uiStore.toggleDarkMode()" />
+        <v-switch :model-value="uiStore.highContrastMode" label="Kontrast i lartë" color="primary" density="compact" hide-details @update:model-value="uiStore.toggleHighContrast()" />
+      </v-card-text>
+    </v-card>
+
     <!-- Audio -->
     <v-card rounded="xl" elevation="0" border>
       <v-card-title class="text-body-2 font-weight-bold pt-3 px-4">
@@ -96,9 +104,11 @@
 </template>
 
 <script setup>
+import { useUiStore } from '../../stores/ui.js'
 import LanguageSelector from './LanguageSelector.vue'
 import LanguageBadge from '../shared/LanguageBadge.vue'
 
+const uiStore = useUiStore()
 defineProps({
   selectedLanguage: String,
   showOriginal: Boolean,

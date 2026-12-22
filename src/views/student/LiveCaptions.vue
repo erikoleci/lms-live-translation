@@ -4,13 +4,13 @@
     <!-- APP BAR -->
     <v-app-bar flat border="b" height="60" density="compact" color="surface">
       <div class="d-flex align-center ga-2 ml-3 overflow-hidden">
-        <v-avatar size="32" rounded="lg">
+        <v-avatar size="32" rounded="lg" class="d-none d-sm-flex">
           <v-img src="/zana.png" alt="ZANA" cover />
         </v-avatar>
         <div class="overflow-hidden">
           <div class="text-body-2 font-weight-bold text-truncate">{{ session?.title ?? 'Sesion Live' }}</div>
           <div class="d-flex align-center ga-1">
-            <StatusChip v-if="session" :status="session.status" />
+            <StatusChip v-if="session" :status="session.status" class="d-none d-sm-inline-flex" />
             <ConnectionStatus :status="live.status.value" />
           </div>
         </div>
@@ -47,7 +47,7 @@
             @click="uiStore.setCaptionFontSize(uiStore.captionFontSize - 2)" />
           <v-btn icon="mdi-format-font-size-increase" size="small" variant="text" class="d-none d-sm-flex" aria-label="Zmadho tekstin"
             @click="uiStore.setCaptionFontSize(uiStore.captionFontSize + 2)" />
-          <v-btn :icon="uiStore.darkMode ? 'mdi-weather-sunny' : 'mdi-weather-night'" variant="text" size="small"
+          <v-btn :icon="uiStore.darkMode ? 'mdi-weather-sunny' : 'mdi-weather-night'" variant="text" size="small" class="d-none d-sm-flex"
             :aria-label="uiStore.darkMode ? 'Temë e çelët' : 'Temë e errët'" @click="uiStore.toggleDarkMode()" />
           <v-btn icon="mdi-contrast-circle" variant="text" size="small" class="d-none d-sm-flex"
             :aria-pressed="uiStore.highContrastMode" aria-label="Kontrast i lartë" @click="uiStore.toggleHighContrast()" />
