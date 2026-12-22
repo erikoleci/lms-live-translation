@@ -86,6 +86,11 @@ public class WsTokenService {
         });
     }
 
+    /** Signature for another kind of token; the scope keeps it from ever verifying as a WebSocket token. */
+    byte[] signScoped(String scope, String payload) throws Exception {
+        return sign(scope + ":" + payload);
+    }
+
     private byte[] sign(String payload) throws Exception {
         Mac mac = Mac.getInstance("HmacSHA256");
         mac.init(new SecretKeySpec(secret(), "HmacSHA256"));

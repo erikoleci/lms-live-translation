@@ -15,21 +15,16 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 import java.util.Set;
 
 /**
- * Local/MVP authentication used while no Keycloak/OIDC provider is configured
- * (spec 10: "MVP: no integration necessary").
+ * Development/test shortcut: trusts whatever identity the request claims. OFF by default and must stay
+ * off on any reachable server; people sign in with e-mail and password (LoginTokenAuthMechanism).
  *
  * When {@code zana.auth.dev-mode=true}, a request carrying {@code X-Zana-User: <id>} and
- * optionally {@code X-Zana-Roles: teacher,admin} is treated as that LMS user. The Vue
- * teacher/admin screens send these headers; student screens never do, so students stay
- * anonymous exactly like a QR join.
- *
- * Production: set {@code OIDC_ENABLED=true} and {@code ZANA_AUTH_DEV_MODE=false}; identities then
- * come only from Keycloak bearer tokens (roles "teacher"/"admin").
+ * optionally {@code X-Zana-Roles: teacher,admin,superadmin} is treated as that user.
  */
 @ApplicationScoped
 public class DevHeaderAuthMechanism implements HttpAuthenticationMechanism {
 
-    @ConfigProperty(name = "zana.auth.dev-mode", defaultValue = "true")
+    @ConfigProperty(name = "zana.auth.dev-mode", defaultValue = "false")
     boolean devMode;
 
     @Override
@@ -50,7 +45,7 @@ public class DevHeaderAuthMechanism implements HttpAuthenticationMechanism {
         } else {
             for (String r : rolesHeader.split(",")) {
                 String role = r.trim().toLowerCase();
-                if (role.equals(Roles.TEACHER) || role.equals(Roles.ADMIN)) builder.addRole(role);
+                if (Set.of(Roles.TEACHER, Roles.ADMIN, Roles.SUPERADMIN).contains(role)) builder.addRole(role);
             }
         }
         return Uni.createFrom().item(builder.build());

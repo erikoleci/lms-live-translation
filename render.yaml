@@ -19,3 +19,7 @@ services:
         generateValue: true
       - key: ZANA_PUBLIC_BASE_URL
         sync: false   # e.g. https://zana.onrender.com
+      - key: ZANA_SUPERADMIN_EMAIL     # first login; changed password lives in the database
+        sync: false
+      - key: ZANA_SUPERADMIN_PASSWORD  # one-time, at least 10 characters
+        sync: false

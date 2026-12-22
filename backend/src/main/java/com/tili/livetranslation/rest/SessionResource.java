@@ -54,7 +54,7 @@ public class SessionResource {
                 .build();
     }
 
-    /** Teachers see their own sessions; admins see all (or one teacher's with ?teacherId=). */
+    /** Teachers see their own sessions, admins those of their teachers, the superadmin all. ?teacherId= narrows it. */
     @GET
     @Transactional
     public List<SessionResponse> list(@QueryParam("courseId") String courseId,
@@ -63,10 +63,11 @@ public class SessionResource {
         user.requireTeacher();
         StringBuilder query = new StringBuilder("1 = 1");
         List<Object> params = new ArrayList<>();
-        if (!user.isAdmin()) {
-            params.add(user.id());
-            query.append(" and teacherId = ?").append(params.size());
-        } else if (teacherId != null && !teacherId.isBlank()) {
+        user.visibleTeacherIds().ifPresent(ids -> {
+            params.add(ids);
+            query.append(" and teacherId in ?").append(params.size());
+        });
+        if (teacherId != null && !teacherId.isBlank()) {
             params.add(teacherId);
             query.append(" and teacherId = ?").append(params.size());
         }

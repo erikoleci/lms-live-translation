@@ -13,7 +13,7 @@ import jakarta.ws.rs.core.Response;
 import java.util.List;
 import java.util.UUID;
 
-/** Admin-only provider configuration (spec 6.1 "Provider Configuration", spec 12). */
+/** Superadmin-only provider configuration (spec 6.1 "Provider Configuration", spec 12). */
 @Path("/api/ai-providers")
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
@@ -27,28 +27,28 @@ public class AiProviderResource {
 
     @POST
     public Response create(@Valid ProviderConfigRequest req) {
-        user.requireAdmin();
+        user.requireSuperAdmin();
         var created = providerConfigService.create(req);
         return Response.status(Response.Status.CREATED).entity(providerConfigService.toResponse(created)).build();
     }
 
     @GET
     public List<ProviderConfigResponse> list() {
-        user.requireAdmin();
+        user.requireSuperAdmin();
         return providerConfigService.listAll().stream().map(providerConfigService::toResponse).toList();
     }
 
     @GET
     @Path("/{providerId}")
     public ProviderConfigResponse get(@PathParam("providerId") UUID providerId) {
-        user.requireAdmin();
+        user.requireSuperAdmin();
         return providerConfigService.toResponse(providerConfigService.getOrThrow(providerId));
     }
 
     @PATCH
     @Path("/{providerId}")
     public ProviderConfigResponse update(@PathParam("providerId") UUID providerId, ProviderConfigRequest req) {
-        user.requireAdmin();
+        user.requireSuperAdmin();
         return providerConfigService.toResponse(providerConfigService.update(providerId, req));
     }
 
@@ -56,7 +56,7 @@ public class AiProviderResource {
     @DELETE
     @Path("/{providerId}")
     public Response disable(@PathParam("providerId") UUID providerId, @QueryParam("hard") boolean hard) {
-        user.requireAdmin();
+        user.requireSuperAdmin();
         providerConfigService.disable(providerId, hard);
         return Response.noContent().build();
     }

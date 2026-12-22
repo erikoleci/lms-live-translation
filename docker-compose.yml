@@ -24,6 +24,9 @@ services:
       DB_PASSWORD: zana
       ZANA_PUBLIC_BASE_URL: http://localhost:8080
       ZANA_TOKEN_SECRET: change-me-to-a-long-random-string
+      # First login (superadmin). Put the values in a local .env file next to this one; min. 10 characters.
+      ZANA_SUPERADMIN_EMAIL: ${ZANA_SUPERADMIN_EMAIL:-}
+      ZANA_SUPERADMIN_PASSWORD: ${ZANA_SUPERADMIN_PASSWORD:-}
       # Paid providers stay disabled until a key is set AND the admin enables them:
       # OPENAI_API_KEY: sk-...
       # AZURE_SPEECH_KEY: ...

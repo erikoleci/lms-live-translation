@@ -28,7 +28,7 @@ public class ConfigResource {
     @Inject
     ProviderRegistry registry;
 
-    @ConfigProperty(name = "zana.auth.dev-mode", defaultValue = "true")
+    @ConfigProperty(name = "zana.auth.dev-mode", defaultValue = "false")
     boolean devMode;
 
     @ConfigProperty(name = "quarkus.oidc.tenant-enabled", defaultValue = "false")
@@ -50,7 +50,7 @@ public class ConfigResource {
         out.put("serverStt", registry.hasUsable(ProviderType.STT));
         out.put("serverTts", registry.hasUsable(ProviderType.TTS));
         out.put("serverTranslation", registry.hasUsable(ProviderType.TRANSLATION));
-        out.put("authMode", oidcEnabled ? "oidc" : (devMode ? "dev" : "none"));
+        out.put("authMode", oidcEnabled ? "oidc" : (devMode ? "dev" : "password"));
         return out;
     }
 }

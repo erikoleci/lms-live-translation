@@ -60,7 +60,7 @@ class ApiFlowTest {
         as("teacher-2", "teacher").get("/api/sessions/" + id).then().statusCode(403);
         as("teacher-2", "teacher").body(Map.of("state", "ACTIVE")).patch("/api/sessions/" + id + "/state")
                 .then().statusCode(403);
-        as("boss", "admin").get("/api/sessions/" + id).then().statusCode(200);
+        as("boss", "superadmin").get("/api/sessions/" + id).then().statusCode(200);
     }
 
     @Test
@@ -200,23 +200,23 @@ class ApiFlowTest {
     @Test
     void adminEndpoints() {
         as("teacher-1", "teacher").get("/api/ai-providers").then().statusCode(403);
-        as("boss", "admin").get("/api/ai-providers").then().statusCode(200)
+        as("boss", "superadmin").get("/api/ai-providers").then().statusCode(200)
                 .body("providerCode", hasItems("GOOGLE_FREE", "MYMEMORY_FREE", "GOOGLE_FREE_TTS"));
 
-        String providerId = as("boss", "admin").get("/api/ai-providers").then().extract().jsonPath()
+        String providerId = as("boss", "superadmin").get("/api/ai-providers").then().extract().jsonPath()
                 .getString("find { it.providerCode == 'MYMEMORY_FREE' }.id");
-        as("boss", "admin").body(Map.of("priority", 15)).patch("/api/ai-providers/" + providerId)
+        as("boss", "superadmin").body(Map.of("priority", 15)).patch("/api/ai-providers/" + providerId)
                 .then().statusCode(200).body("priority", is(15)).body("providerCode", is("MYMEMORY_FREE"))
                 .body("enabled", is(true));
 
-        as("boss", "admin").get("/api/admin/settings").then().statusCode(200)
+        as("boss", "superadmin").get("/api/admin/settings").then().statusCode(200)
                 .body("enabledTargetLanguages", hasItems("IT", "EN", "SQ"));
-        as("boss", "admin").body(Map.of("maxParticipantsPerSession", 250)).patch("/api/admin/settings")
+        as("boss", "superadmin").body(Map.of("maxParticipantsPerSession", 250)).patch("/api/admin/settings")
                 .then().statusCode(200).body("maxParticipantsPerSession", is(250));
-        as("boss", "admin").get("/api/admin/usage?days=7").then().statusCode(200)
+        as("boss", "superadmin").get("/api/admin/usage?days=7").then().statusCode(200)
                 .body("daily.size()", greaterThanOrEqualTo(7));
-        as("boss", "admin").get("/api/admin/live-sessions").then().statusCode(200);
-        as("boss", "admin").body(Map.of("maxParticipantsPerSession", 300)).patch("/api/admin/settings")
+        as("boss", "superadmin").get("/api/admin/live-sessions").then().statusCode(200);
+        as("boss", "superadmin").body(Map.of("maxParticipantsPerSession", 300)).patch("/api/admin/settings")
                 .then().statusCode(200);
     }
 

@@ -21,6 +21,8 @@ public class ApiExceptionMapper implements ExceptionMapper<RuntimeException> {
             case NotFoundException e -> 404;
             case InvalidStateTransitionException e -> 409;
             case SessionFullException e -> 409;
+            case ConflictException e -> 409;
+            case TooManyRequestsException e -> 429;
             case UnauthorizedException e -> 401;
             case ForbiddenException e -> 403;
             case io.quarkus.security.UnauthorizedException e -> 401;

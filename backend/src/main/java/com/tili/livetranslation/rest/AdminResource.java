@@ -17,8 +17,12 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
-/** Spec 2 (Admin role) + 12: settings, usage statistics, live session overview. */
+/**
+ * Spec 2 (Admin role) + 12. Settings belong to the superadmin; statistics and live sessions are
+ * available to every admin, limited to the teachers it manages.
+ */
 @Path("/api/admin")
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
@@ -39,24 +43,25 @@ public class AdminResource {
     @GET
     @Path("/settings")
     public AdminSettingsDto getSettings() {
-        user.requireAdmin();
+        user.requireSuperAdmin();
         return settings.get();
     }
 
     @PATCH
     @Path("/settings")
     public AdminSettingsDto updateSettings(AdminSettingsDto patch) {
-        user.requireAdmin();
+        user.requireSuperAdmin();
         return settings.update(patch);
     }
 
     /** Usage statistics for the last {@code days} days (default 30). */
     @GET
     @Path("/usage")
+    @Transactional
     public Map<String, Object> usage(@QueryParam("days") @DefaultValue("30") int days) {
         user.requireAdmin();
         Instant since = Instant.now().minus(Math.max(1, Math.min(days, 366)), ChronoUnit.DAYS);
-        return usageStats.summary(since);
+        return usageStats.summary(since, user.visibleTeacherIds());
     }
 
     /** Sessions currently running (for the admin live monitor). */
@@ -65,9 +70,11 @@ public class AdminResource {
     @Transactional
     public List<SessionResponse> liveSessions() {
         user.requireAdmin();
+        Optional<List<String>> visible = user.visibleTeacherIds();
         return LiveSession.<LiveSession>list("status in ?1 order by startedAt desc",
                         List.of(SessionState.ACTIVE, SessionState.PAUSED, SessionState.WAITING, SessionState.CREATED))
                 .stream()
+                .filter(s -> visible.isEmpty() || visible.get().contains(s.teacherId))
                 .map(s -> SessionResponse.from(s, sessionService.activeParticipantCount(s.id)))
                 .toList();
     }
