@@ -1,5 +1,5 @@
 <template>
-  <v-card rounded="xl" border :style="!provider.enabled ? 'opacity:0.6' : ''" class="h-100">
+  <v-card rounded="xl" border flat :style="!provider.enabled ? 'opacity:0.6' : ''" class="h-100">
     <v-card-item>
       <template #prepend>
         <v-avatar :color="typeColor" size="40" rounded="lg">

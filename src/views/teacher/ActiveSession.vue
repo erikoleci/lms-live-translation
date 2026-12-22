@@ -3,17 +3,12 @@
 
     <!-- APP BAR -->
     <v-app-bar flat border="b" height="56" density="compact">
-      <v-app-bar-nav-icon v-if="smAndDown" @click="sidebarOpen = !sidebarOpen" />
-      <v-btn v-else icon="mdi-arrow-left" variant="text" to="/teacher" />
-
-      <v-avatar size="28" rounded="lg" class="ml-1 mr-2">
-        <v-img src="/zana.png" alt="ZANA" cover />
-      </v-avatar>
+      <v-btn icon="mdi-arrow-left" variant="text" to="/teacher" aria-label="Kthehu te sesionet" />
 
       <v-app-bar-title>
         <div class="d-flex align-center ga-2">
           <span class="text-body-1 font-weight-bold text-truncate">{{ session.title }}</span>
-          <StatusChip :status="session.status" />
+          <StatusChip v-if="!smAndDown" :status="session.status" />
         </div>
         <div class="text-caption text-medium-emphasis d-none d-sm-block">{{ session.courseName }}</div>
       </v-app-bar-title>
@@ -25,55 +20,30 @@
             <strong>{{ session.participantCount }}</strong>
             <span class="text-disabled">/ {{ session.maxParticipants }}</span>
           </span>
-          <v-btn
-            v-if="!sessionStore.micActive"
-            size="small" rounded="lg" color="success" variant="flat"
-            :disabled="isTerminal"
-            :loading="micLoading"
-            aria-label="Fillo transmetimin live"
-            @click="startLive"
-          >
-            <v-icon size="16" :start="!smAndDown">mdi-microphone</v-icon>
-            <span class="d-none d-sm-inline">{{ session.status === 'PAUSED' ? 'Vazhdo' : 'Fillo' }}</span>
-          </v-btn>
-          <v-btn
-            v-else
-            size="small" rounded="lg" color="error" variant="tonal"
-            aria-label="Mbyll mikrofonin"
-            @click="stopMic"
-          >
-            <v-icon size="16" :start="!smAndDown">mdi-microphone-off</v-icon>
-            <span class="d-none d-sm-inline">Mbyll mik.</span>
-          </v-btn>
-          <ConnectionStatus :status="wsStatus" />
-          <v-btn
-            size="small" rounded="lg"
-            :color="qrFloat ? 'primary' : 'default'"
-            :variant="qrFloat ? 'flat' : 'tonal'"
-            @click="qrFloat = !qrFloat"
-          >
-            <v-icon size="16" :start="!smAndDown">mdi-qrcode</v-icon>
-            <span class="d-none d-sm-inline">QR</span>
-          </v-btn>
-          <v-menu>
+          <v-btn v-if="!smAndDown && !sessionStore.micActive" color="success" variant="flat" prepend-icon="mdi-microphone"
+            :disabled="isTerminal" :loading="micLoading" @click="startLive">{{ startLabel }}</v-btn>
+          <v-btn v-else-if="!smAndDown" color="error" variant="tonal" prepend-icon="mdi-microphone-off" @click="stopMic">Mbyll mikrofonin</v-btn>
+          <ConnectionStatus v-if="!smAndDown || wsStatus !== 'CONNECTED'" :status="wsStatus" />
+          <v-btn v-if="!isTerminal" :icon="smAndDown ? 'mdi-qrcode' : undefined" :prepend-icon="smAndDown ? undefined : 'mdi-qrcode'"
+            :text="smAndDown ? undefined : 'Kodi QR'" variant="tonal" :size="smAndDown ? 'small' : 'default'" aria-label="Shfaq kodin QR" @click="showQr = true" />
+          <v-menu v-if="!smAndDown">
             <template #activator="{ props: menuProps }">
               <v-btn
-                size="small" variant="tonal" rounded="lg"
+                variant="tonal"
                 :disabled="!segments.length"
                 v-bind="menuProps"
               >
-                <v-icon size="16" :start="!smAndDown">mdi-download</v-icon>
-                <span class="d-none d-sm-inline">Eksporto</span>
-                <v-icon size="14" end>mdi-chevron-down</v-icon>
+                <v-icon start>mdi-download</v-icon>Shkarko
               </v-btn>
             </template>
             <v-list density="compact" rounded="lg">
-              <v-list-item prepend-icon="mdi-file-document-outline" title="Eksporto .txt" @click="downloadTranscript('txt')" />
-              <v-list-item prepend-icon="mdi-subtitles-outline" title="Eksporto .srt" @click="downloadTranscript('srt')" />
-              <v-list-item prepend-icon="mdi-closed-caption-outline" title="Eksporto .vtt" @click="downloadTranscript('vtt')" />
+              <v-list-item prepend-icon="mdi-file-document-outline" title="Shkarko .txt" @click="downloadTranscript('txt')" />
+              <v-list-item prepend-icon="mdi-subtitles-outline" title="Shkarko .srt" @click="downloadTranscript('srt')" />
+              <v-list-item prepend-icon="mdi-closed-caption-outline" title="Shkarko .vtt" @click="downloadTranscript('vtt')" />
             </v-list>
           </v-menu>
           <v-btn
+            v-if="!smAndDown"
             :icon="uiStore.darkMode ? 'mdi-weather-sunny' : 'mdi-weather-night'"
             variant="text" size="small"
             :aria-label="uiStore.darkMode ? 'Temë e çelët' : 'Temë e errët'"
@@ -110,7 +80,7 @@
               <v-avatar
                 v-else
                 size="72" rounded="circle"
-                :color="sessionStore.isMuted ? 'warning-lighten-4' : 'grey-lighten-3'"
+                :color="sessionStore.isMuted ? 'warning' : undefined" variant="tonal"
               >
                 <v-icon size="28" :color="sessionStore.isMuted ? 'warning' : 'grey'">
                   {{ sessionStore.isMuted ? 'mdi-microphone-off' : 'mdi-microphone' }}
@@ -121,7 +91,7 @@
             <p class="text-caption text-center mb-2" :class="micStatusTextClass">{{ micStatusLabel }}</p>
 
             <!-- Level bar -->
-            <v-sheet color="grey-lighten-4" rounded="lg" class="pa-2 d-flex align-center ga-2 mb-3">
+            <v-sheet color="background" rounded="lg" class="pa-2 d-flex align-center ga-2 mb-3">
               <v-icon size="16" :color="sessionStore.micActive ? 'success' : 'grey'">mdi-microphone</v-icon>
               <v-progress-linear
                 :model-value="sessionStore.micActive && !sessionStore.isMuted ? sessionStore.audioLevel : 0"
@@ -140,7 +110,7 @@
                 :disabled="isTerminal"
                 :loading="micLoading"
                 @click="startLive"
-              >{{ session.status === 'PAUSED' ? 'Vazhdo' : 'Fillo' }}</v-btn>
+              >{{ startLabel }}</v-btn>
               <template v-else>
                 <v-btn
                   :color="sessionStore.isMuted ? 'warning' : 'default'"
@@ -233,12 +203,11 @@
     </v-navigation-drawer>
 
     <!-- MAIN AREA -->
-    <v-main class="d-flex flex-column overflow-hidden" style="height:100vh">
+    <v-main class="d-flex flex-column overflow-hidden" style="height:100dvh">
 
       <!-- Live speech bar -->
       <v-sheet
         rounded="0" border="b"
-        :color="isLive ? 'success-lighten-5' : undefined"
         class="pa-3 pa-sm-4 flex-shrink-0"
         style="min-height:80px"
       >
@@ -247,7 +216,7 @@
             :color="isLive ? 'success' : 'grey'"
             dot inline
           />
-          <span class="text-caption font-weight-bold text-uppercase" style="letter-spacing:0.6px">
+          <span class="text-caption font-weight-bold">
             {{ isLive ? 'Po flisni…' : 'Fjalimi juaj do të shfaqet këtu' }}
           </span>
           <v-spacer />
@@ -261,7 +230,7 @@
       <!-- Transcript toolbar -->
       <v-toolbar flat border="b" density="compact" height="44">
         <v-icon size="15" color="primary" class="ml-3">mdi-text-recognition</v-icon>
-        <v-toolbar-title class="text-body-2 font-weight-bold ml-2">Transkripti Live</v-toolbar-title>
+        <v-toolbar-title v-if="!smAndDown" class="text-body-2 font-weight-bold ml-2">Transkripti live</v-toolbar-title>
         <v-chip v-if="session.status === 'ACTIVE'" size="x-small" color="success" variant="tonal" class="ml-1">
           <v-badge dot color="success" inline class="mr-1" />LIVE
         </v-chip>
@@ -275,13 +244,13 @@
           aria-label="Gjuha e përkthimit"
         />
         <span class="d-none d-sm-inline text-caption text-disabled mr-2">{{ segments.length }} segmente</span>
-        <v-menu>
+        <v-menu v-if="smAndDown">
           <template #activator="{ props: menuProps }">
             <v-btn icon="mdi-download" size="x-small" variant="text" :disabled="!segments.length" v-bind="menuProps" class="mr-1" />
           </template>
           <v-list density="compact" rounded="lg">
-            <v-list-item prepend-icon="mdi-file-document-outline" title="Eksporto .txt" @click="downloadTranscript('txt')" />
-            <v-list-item prepend-icon="mdi-subtitles-outline" title="Eksporto .srt" @click="downloadTranscript('srt')" />
+            <v-list-item prepend-icon="mdi-file-document-outline" title="Shkarko .txt" @click="downloadTranscript('txt')" />
+            <v-list-item prepend-icon="mdi-subtitles-outline" title="Shkarko .srt" @click="downloadTranscript('srt')" />
           </v-list>
         </v-menu>
       </v-toolbar>
@@ -299,9 +268,8 @@
         <v-sheet
           v-for="seg in segments" :key="seg.id"
           rounded="lg"
-          :color="seg.isFinal ? undefined : 'orange-lighten-5'"
           class="pa-3"
-          :style="`border-left: 3px solid ${seg.isFinal ? '#1565C0' : '#ff9800'}`"
+          :style="`border-left: 3px solid ${seg.isFinal ? 'var(--z-blue)' : 'rgb(var(--v-theme-warning))'}`"
           border
         >
           <div class="d-flex align-center ga-2 mb-2">
@@ -328,37 +296,32 @@
       </div>
     </v-main>
 
-    <!-- FLOATING QR WINDOW -->
-    <v-card
-      v-if="qrFloat"
-      rounded="xl"
-      elevation="8"
-      width="256"
-      :style="`position:fixed; top:${qrPos.y}px; left:${qrPos.x}px; z-index:500; cursor:move; user-select:none`"
-      @mousedown="startDrag"
-      @touchstart.prevent="startTouchDrag"
-    >
-      <v-toolbar flat density="compact" color="primary-lighten-5" border="b" rounded="t-xl">
-        <v-icon size="14" color="primary" class="ml-2">mdi-qrcode</v-icon>
-        <v-toolbar-title class="text-caption font-weight-bold ml-1">Join — {{ session.joinCode }}</v-toolbar-title>
-        <v-btn icon="mdi-minus" size="x-small" variant="text" @click.stop="qrMinimized = !qrMinimized" />
-        <v-btn icon="mdi-close" size="x-small" variant="text" @click.stop="qrFloat = false" class="mr-1" />
-      </v-toolbar>
+    <!-- Phone: the controls a teacher needs while talking, within thumb reach -->
+    <v-footer v-if="smAndDown && !isTerminal" app border="t" color="surface" class="talk">
+      <v-btn v-if="!sessionStore.micActive" color="success" variant="flat" size="x-large" class="flex-grow-1" prepend-icon="mdi-microphone"
+        :loading="micLoading" @click="startLive">{{ startLabel }}</v-btn>
+      <template v-else>
+        <v-btn :color="sessionStore.isMuted ? 'warning' : 'primary'" :variant="sessionStore.isMuted ? 'flat' : 'tonal'" size="x-large" class="flex-grow-1"
+          :prepend-icon="sessionStore.isMuted ? 'mdi-microphone-off' : 'mdi-microphone'" @click="toggleMute">{{ sessionStore.isMuted ? 'Aktivizo zërin' : 'Hesht' }}</v-btn>
+        <v-btn color="error" variant="tonal" icon="mdi-stop" size="large" aria-label="Mbyll mikrofonin" @click="stopMic" />
+      </template>
+      <v-btn icon="mdi-tune" variant="tonal" size="large" aria-label="Kontrollet e sesionit" @click="sidebarOpen = !sidebarOpen" />
+    </v-footer>
 
-      <v-card-text v-if="!qrMinimized" class="d-flex flex-column align-center pa-4 ga-3">
-        <v-sheet ref="qrSheetRef" rounded="lg" border class="pa-2 bg-white">
-          <qrcode-vue :value="joinUrl" :size="180" level="H" :margin="2" />
-        </v-sheet>
-        <a :href="joinUrl" target="_blank" rel="noopener" class="text-caption text-truncate" style="max-width:220px">{{ joinUrl }}</a>
-        <v-chip color="primary" variant="flat" size="large" class="font-weight-bold" style="letter-spacing:4px;font-size:16px">
-          {{ session.joinCode }}
-        </v-chip>
-        <div class="d-flex ga-2">
-          <v-btn size="small" variant="tonal" color="primary" prepend-icon="mdi-content-copy" @click.stop="copyLink">Kopjo</v-btn>
-          <v-btn size="small" variant="tonal" color="secondary" prepend-icon="mdi-download" @click.stop="downloadQr">Ruaj</v-btn>
+    <!-- QR, large enough to read from the back of the room -->
+    <v-dialog v-model="showQr" max-width="520">
+      <v-card class="text-center pa-6">
+        <p class="text-h6 font-weight-bold">{{ session.title }}</p>
+        <p class="z-soft mb-5">Skanoni kodin ose shkruajeni te {{ siteHost }}</p>
+        <div ref="qrBox" class="qr"><qrcode-vue :value="joinUrl" :size="640" level="M" :margin="2" /></div>
+        <p class="qr__code">{{ session.joinCode }}</p>
+        <div class="d-flex flex-wrap justify-center ga-2 mt-4">
+          <v-btn variant="tonal" color="primary" prepend-icon="mdi-content-copy" @click="copyLink">Kopjo linkun</v-btn>
+          <v-btn variant="tonal" color="primary" prepend-icon="mdi-download" @click="downloadQr">Ruaj si foto</v-btn>
+          <v-btn variant="text" @click="showQr = false">Mbyll</v-btn>
         </div>
-      </v-card-text>
-    </v-card>
+      </v-card>
+    </v-dialog>
 
     <!-- Snackbar -->
     <v-snackbar v-model="snack.show" :color="snack.color" timeout="2500" location="bottom">
@@ -373,7 +336,7 @@
       <template v-else>
         <v-icon size="64" color="grey-lighten-2">mdi-video-off</v-icon>
         <h2 class="text-h6 mt-4">{{ loadError || 'Sesioni nuk u gjet' }}</h2>
-        <v-btn to="/teacher" class="mt-4" variant="tonal" rounded="lg">Kthehu te Dashboard</v-btn>
+        <v-btn to="/teacher" class="mt-4" variant="tonal">Kthehu te Dashboard</v-btn>
       </template>
     </div>
   </v-sheet>
@@ -421,7 +384,7 @@ const loading = ref(true)
 const loadError = ref(null)
 const actionLoading = ref(false)
 const micLoading = ref(false)
-const sidebarOpen = ref(true)
+const sidebarOpen = ref(!smAndDown.value)
 const warnings = ref([])
 
 // Short-lived token for the teacher WebSocket channels (fetched on every (re)connect).
@@ -445,33 +408,14 @@ const stt = useBrowserStt(sessionId, () => session.value?.sourceLanguage, teache
 const browserOnlyMode = computed(() => !needsServerAudio.value)
 const sttMode = computed(() => (audio.pipeline.value.serverStt || configStore.serverStt ? 'server' : 'browser'))
 
-const qrFloat = ref(true)
-const qrMinimized = ref(false)
-const qrPos = ref({ x: Math.max(0, window.innerWidth - 290), y: 80 })
-const qrSheetRef = ref(null)
+const showQr = ref(false)
+const qrBox = ref(null)
+const siteHost = window.location.host
+const startLabel = computed(() => (session.value?.status === 'PAUSED' ? 'Vazhdo' : 'Fillo të flasësh'))
 const snack = ref({ show: false, text: '', color: 'success' })
 
 const isLive = computed(() => session.value?.status === 'ACTIVE' && sessionStore.micActive && !sessionStore.isMuted)
 const joinUrl = computed(() => `${window.location.origin}${window.location.pathname}#/student/join/${session.value?.joinCode}`)
-
-// ---------- QR window drag ----------
-let dragOffset = { x: 0, y: 0 }
-function startDrag(e) {
-  if (e.target.closest('button') || e.target.closest('.v-btn') || e.target.closest('a')) return
-  dragOffset = { x: e.clientX - qrPos.value.x, y: e.clientY - qrPos.value.y }
-  window.addEventListener('mousemove', onDrag)
-  window.addEventListener('mouseup', endDrag)
-}
-function onDrag(e) { qrPos.value = { x: e.clientX - dragOffset.x, y: e.clientY - dragOffset.y } }
-function endDrag() { window.removeEventListener('mousemove', onDrag); window.removeEventListener('mouseup', endDrag) }
-function startTouchDrag(e) {
-  const t = e.touches[0]
-  dragOffset = { x: t.clientX - qrPos.value.x, y: t.clientY - qrPos.value.y }
-  window.addEventListener('touchmove', onTouchDrag, { passive: false })
-  window.addEventListener('touchend', endTouchDrag)
-}
-function onTouchDrag(e) { e.preventDefault(); const t = e.touches[0]; qrPos.value = { x: t.clientX - dragOffset.x, y: t.clientY - dragOffset.y } }
-function endTouchDrag() { window.removeEventListener('touchmove', onTouchDrag); window.removeEventListener('touchend', endTouchDrag) }
 
 async function copyLink() {
   try {
@@ -482,7 +426,7 @@ async function copyLink() {
   }
 }
 function downloadQr() {
-  const canvas = qrSheetRef.value?.$el?.querySelector('canvas')
+  const canvas = qrBox.value?.querySelector('canvas')
   if (!canvas) return
   const a = document.createElement('a'); a.download = `join-${session.value?.joinCode}.png`; a.href = canvas.toDataURL(); a.click()
 }
@@ -558,7 +502,6 @@ onUnmounted(() => {
   stopMicHardware()
   live.disconnect()
   sessionStore.setActiveSession(null)
-  endDrag()
 })
 
 watch(() => session.value?.status, (s) => { if (['ENDED', 'EXPIRED', 'FAILED'].includes(s)) stopAll() })
@@ -661,4 +604,11 @@ async function handleEnd() {
 
 <style scoped>
 .flex-1 { flex: 1 1 0; min-width: 0; }
+</style>
+
+<style scoped>
+.talk { gap: 10px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); }
+.qr { background: #fff; border-radius: 12px; padding: 8px; max-width: 360px; margin: 0 auto; }
+.qr :deep(canvas) { width: 100% !important; height: auto !important; display: block; }
+.qr__code { font: 700 2.5rem/1.2 var(--z-display); letter-spacing: .14em; margin-top: 14px !important; }
 </style>

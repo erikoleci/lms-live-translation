@@ -9,6 +9,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^5.3.2",
+    "@fontsource-variable/hanken-grotesk": "^5.3.1",
     "@mdi/font": "^7.4.47",
     "axios": "^1.18.0",
     "mitt": "^3.0.1",

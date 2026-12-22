@@ -1,14 +1,9 @@
 <template>
-  <v-container fluid class="pa-3 pa-sm-4 pa-md-6">
-    <div class="d-flex align-center flex-wrap ga-3 mb-4">
-      <v-btn icon="mdi-arrow-left" variant="text" size="small" to="/admin" aria-label="Kthehu" />
-      <div class="flex-grow-1">
-        <h1 class="text-h6 font-weight-bold">Monitorimi live</h1>
-        <p class="text-body-2 text-medium-emphasis">{{ session?.title ?? sessionId }}</p>
-      </div>
+  <div class="z-page">
+    <PageHeader title="Ndjekja live" :subtitle="session?.title" back="/admin/sessions">
       <StatusChip v-if="session" :status="session.status" />
       <ConnectionStatus :status="socket.status.value" />
-    </div>
+    </PageHeader>
 
     <v-alert v-if="error" type="error" variant="tonal" rounded="xl" class="mb-4">{{ error }}</v-alert>
 
@@ -16,7 +11,6 @@
       <v-col cols="12" md="4">
         <v-card rounded="xl" border elevation="0" class="mb-4">
           <v-card-text>
-            <div class="d-flex justify-space-between mb-1"><span class="text-caption">Mësuesi</span><strong class="text-caption">{{ session?.teacherId }}</strong></div>
             <div class="d-flex justify-space-between mb-1"><span class="text-caption">Studentë të lidhur</span><strong class="text-caption">{{ session?.participantCount ?? 0 }}</strong></div>
             <div class="d-flex justify-space-between mb-1"><span class="text-caption">Segmente</span><strong class="text-caption">{{ counts.segments }}</strong></div>
             <div class="d-flex justify-space-between mb-1"><span class="text-caption">Përkthime</span><strong class="text-caption">{{ counts.translations }}</strong></div>
@@ -49,10 +43,11 @@
         </v-card>
       </v-col>
     </v-row>
-  </v-container>
+  </div>
 </template>
 
 <script setup>
+import PageHeader from '../../components/shared/PageHeader.vue'
 import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { useSessionStore } from '../../stores/session.js'
@@ -120,7 +115,7 @@ onMounted(async () => {
     await store.fetchTranscript(sessionId).catch(() => {})
     socket.connect()
   } catch (e) {
-    error.value = apiErrorMessage(e, 'Nevojitet roli admin.')
+    error.value = apiErrorMessage(e, 'Sesioni nuk u ngarkua.')
   }
 })
 </script>

@@ -1,5 +1,5 @@
 import axios from 'axios'
-import { staffIdentity } from './identity.js'
+import { readLogin } from './loginStorage.js'
 
 /**
  * REST base URL. Empty = same origin (frontend served by Quarkus, or the Vite dev proxy).
@@ -11,23 +11,24 @@ function createClient() {
   return axios.create({ baseURL: API_BASE, headers: { 'Content-Type': 'application/json' } })
 }
 
-/** Teacher/admin calls: carry the LMS identity (dev headers today, Keycloak bearer token with OIDC). */
+let onSignedOut = () => {}
+/** Called once the server no longer accepts the login (expired, disabled account, password reset). */
+export function whenSignedOut(callback) { onSignedOut = callback }
+
+/** Staff calls: carry the login token. */
 export const staffApi = createClient()
 staffApi.interceptors.request.use((config) => {
-  const id = staffIdentity()
-  if (id.token) config.headers.Authorization = `Bearer ${id.token}`
-  else if (id.user) {
-    config.headers['X-Zana-User'] = id.user
-    config.headers['X-Zana-Roles'] = id.roles.join(',')
-  }
+  const token = readLogin()?.token
+  if (token) config.headers.Authorization = `Bearer ${token}`
   return config
+})
+staffApi.interceptors.response.use(undefined, (error) => {
+  if (error?.response?.status === 401 && readLogin() && !error.config?.url?.endsWith('/auth/login')) onSignedOut()
+  return Promise.reject(error)
 })
 
 /** Student calls: anonymous; the participant proves itself with its join token. */
 export const publicApi = createClient()
-
-/** Backwards-compatible default export used by older modules. */
-export const api = staffApi
 
 /** ws(s)://host + path, derived from the API base or the current page. */
 export function wsUrl(path) {
@@ -45,7 +46,8 @@ export function absoluteUrl(path) {
 
 /** Normalizes axios errors into a small, UI-friendly message. */
 export function apiErrorMessage(error, fallback = 'Diçka shkoi keq. Provoni përsëri.') {
-  return error?.response?.data?.error || error?.message || fallback
+  if (error?.response) return error.response.data?.error || fallback
+  return error?.request ? 'Serveri nuk po përgjigjet. Kontrolloni internetin dhe provoni përsëri.' : fallback
 }
 
 /** Downloads a file from an authenticated endpoint (headers can't be sent by <a href>). */

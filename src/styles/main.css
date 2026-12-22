@@ -1,0 +1,55 @@
+/* Design tokens + the few global rules every screen shares. Component styles stay in their own file. */
+.v-theme--light {
+  --z-ink: #0c111d; --z-soft: #566076; --z-line: #dde2ea; --z-paper: #f3f5f8; --z-raised: #ffffff;
+  --z-blue: #1257ff; --z-wash: #e6edff;
+}
+.v-theme--dark {
+  --z-ink: #eef2fa; --z-soft: #a3adc2; --z-line: #283149; --z-paper: #0b101c; --z-raised: #131a2b;
+  --z-blue: #7da2ff; --z-wash: #1a2748;
+}
+:root {
+  --z-display: 'Bricolage Grotesque Variable', 'Hanken Grotesk Variable', system-ui, sans-serif;
+  --z-body: 'Hanken Grotesk Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+html { -webkit-text-size-adjust: 100%; }
+body, .v-application, .v-btn, .v-field, .v-overlay-container { font-family: var(--z-body) !important; }
+.v-btn { letter-spacing: 0 !important; text-transform: none !important; font-weight: 600 !important; }
+@layer vuetify-core { .v-application p { margin: 0; } } /* spacing utilities (mb-4 …) still win */
+.v-btn-toggle .v-btn { border-radius: 0 !important; font-size: .875rem; }
+.v-btn-toggle .v-btn:first-child { border-radius: 99px 0 0 99px !important; }
+.v-btn-toggle .v-btn:last-child { border-radius: 0 99px 99px 0 !important; }
+.v-list-item-title { font-size: .9375rem !important; font-weight: 550 !important; line-height: 1.4 !important; }
+.v-navigation-drawer .v-list-item__spacer { width: 14px !important; }
+h1, h2, h3 { letter-spacing: -.015em; }
+
+/* Vuetify 4 dropped the text-h5 / text-body-2 / text-caption classes the screens are written with. */
+.text-h4 { font-size: 2rem; line-height: 1.2; }
+.text-h5 { font-size: 1.5rem; line-height: 1.25; }
+.text-h6 { font-size: 1.2rem; line-height: 1.35; }
+.text-body-1 { font-size: 1rem; line-height: 1.5; }
+.text-body-2 { font-size: .9375rem; line-height: 1.5; }
+.text-caption { font-size: .8125rem; line-height: 1.4; }
+
+.z-page { max-width: 1240px; margin: 0 auto; padding: 32px 32px 64px; }
+.z-panel { background: var(--z-raised); border: 1px solid var(--z-line); border-radius: 16px; }
+.z-panel__head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 18px 20px 14px; }
+.z-panel__title { font: 650 1.0625rem/1.3 var(--z-body); margin: 0; }
+.z-soft { color: var(--z-soft); }
+.z-code { font-weight: 700; letter-spacing: .14em; font-variant-numeric: tabular-nums; }
+
+:focus-visible { outline: 3px solid var(--z-blue); outline-offset: 2px; }
+.v-field :focus-visible, .v-btn:focus-visible::after { outline: none; }
+
+/* High contrast (student captions, saved per device) */
+.zana-high-contrast { filter: contrast(1.35); }
+.zana-high-contrast .text-medium-emphasis, .zana-high-contrast .text-disabled { opacity: 1 !important; }
+
+@media (max-width: 1279px) { .z-page { padding: 24px 24px 104px; } }
+@media (max-width: 600px) {
+  .z-page { padding: 18px 16px 104px; }
+  .z-panel__head { padding: 16px 16px 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}

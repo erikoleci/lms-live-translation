@@ -1,19 +1,10 @@
 <template>
-  <v-sheet
-    class="d-flex align-center justify-center pa-4"
-    style="min-height:100vh; background: linear-gradient(135deg, #1565C0 0%, #0288D1 50%, #00BCD4 100%)"
-  >
-    <v-card rounded="2xl" elevation="12" max-width="440" width="100%">
-
-      <!-- Header me logo -->
-      <div class="d-flex flex-column align-center pa-8 pb-5">
-        <v-avatar size="80" rounded="2xl" class="mb-4" elevation="4">
-          <v-img src="/zana.png" alt="ZANA" cover />
-        </v-avatar>
-        <h1 class="text-h5 font-weight-bold text-center mb-1">Hyr në Sesion Live</h1>
-        <p class="text-body-2 text-medium-emphasis text-center">
-          Fute kodin e sesionit ose skano QR-kodin
-        </p>
+  <div class="join">
+    <router-link to="/" class="join__brand"><img src="/zana.png" alt="" width="36" height="36" />ZANA</router-link>
+    <v-card class="join__card" flat>
+      <div class="px-6 pt-7 pb-5">
+        <h1 class="join__title">Hyr në leksion</h1>
+        <p class="z-soft">Shkruani kodin që shfaq mësuesi ose skanoni kodin QR. Nuk ju duhet llogari.</p>
       </div>
 
       <v-card-text class="px-6 pb-2">
@@ -27,21 +18,15 @@
           </div>
         </v-alert>
 
-        <!-- Kodi i sesionit — i madh dhe i qartë -->
-        <div class="text-center mb-2">
-          <span class="text-caption font-weight-bold text-medium-emphasis text-uppercase" style="letter-spacing:0.8px">
-            Kodi i Sesionit
-          </span>
-        </div>
         <v-text-field
           :model-value="form.code"
+          label="Kodi i leksionit"
           placeholder="p.sh. K7QX9P"
+          autocapitalize="characters"
+          autocomplete="off"
           prepend-inner-icon="mdi-key-variant"
           :rules="[r => !!r || 'Kodi është i detyrueshëm', r => r.length >= 4 || 'Kodi shumë i shkurtër']"
-          variant="outlined"
-          rounded="xl"
-          class="mb-3"
-          style="font-size:20px; letter-spacing:4px; font-weight:700"
+          class="mb-3 join__code"
           autofocus
           maxlength="8"
           aria-label="Kodi i sesionit"
@@ -54,32 +39,25 @@
           placeholder="Anonim"
           prepend-inner-icon="mdi-account-outline"
           variant="outlined"
-          rounded="xl"
-          class="mb-5"
+          class="mb-3"
         />
 
-        <!-- Zgjedhja e gjuhës — e qartë vizualisht -->
-        <div class="text-caption font-weight-bold text-medium-emphasis text-uppercase mb-3" style="letter-spacing:0.8px">
-          🌍 Gjuha e Caption-eve
-        </div>
         <v-autocomplete
           v-model="form.language"
           :items="languageOptions"
           item-title="label"
           item-value="value"
-          variant="outlined"
-          rounded="xl"
           prepend-inner-icon="mdi-translate"
-          label="Gjuha jote"
+          label="Gjuha që doni të lexoni"
           hide-details
           class="mb-4"
         >
           <template #selection="{ item }">
-            <span style="font-size:18px" class="mr-2">{{ item.raw?.flag }}</span>{{ item.raw?.label ?? item.title }}
+            <span class="mr-2">{{ (item.raw ?? item).flag }}</span>{{ (item.raw ?? item).label }}
           </template>
           <template #item="{ props: ip, item }">
-            <v-list-item v-bind="ip" :title="item.raw?.label ?? item.title">
-              <template #prepend><span style="font-size:18px" class="mr-2">{{ item.raw?.flag }}</span></template>
+            <v-list-item v-bind="ip" :title="(item.raw ?? item).label">
+              <template #prepend><span class="mr-2">{{ (item.raw ?? item).flag }}</span></template>
             </v-list-item>
           </template>
         </v-autocomplete>
@@ -88,7 +66,7 @@
           label="Dua edhe audio të përkthyer (zë i gjeneruar nga AI)" />
 
         <!-- Consent notice (spec 11) -->
-        <v-sheet rounded="xl" border class="pa-3 mb-4">
+        <v-sheet rounded="lg" border class="pa-3 mb-4">
           <div class="d-flex ga-2 mb-1">
             <v-icon color="info" size="18">mdi-robot-outline</v-icon>
             <span class="text-caption">
@@ -106,24 +84,16 @@
 
         <v-btn
           color="primary" size="x-large" block :loading="joining" :disabled="!form.consent"
-          prepend-icon="mdi-login" rounded="xl" class="mb-4" elevation="3"
+          variant="flat" class="mb-5"
           @click="submit"
         >
-          Hyr në Sesion
+          Hyr në leksion
         </v-btn>
 
       </v-card-text>
 
-      <v-divider />
-      <div class="pa-4 text-center">
-        <span class="text-caption text-medium-emphasis">
-          Jeni mësues?
-          <v-btn variant="text" size="small" to="/teacher" color="primary" class="px-1">
-            Shko te Dashboard →
-          </v-btn>
-        </span>
-      </div>
     </v-card>
+    <p class="z-soft mt-5">Jeni mësues? <router-link to="/login" class="join__staff">Hyni në llogari</router-link></p>
 
     <!-- Dialog: Sesioni plot -->
     <v-dialog v-model="fullDialog" max-width="360">
@@ -159,8 +129,18 @@
       </v-card>
     </v-dialog>
 
-  </v-sheet>
+  </div>
 </template>
+
+<style scoped>
+.join { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; padding: 28px 16px 40px; background: var(--z-paper); color: var(--z-ink); }
+.join__brand { display: inline-flex; align-items: center; gap: 10px; margin-bottom: 28px; color: inherit; text-decoration: none; font: 750 1.25rem/1 var(--z-display); }
+.join__brand img { border-radius: 9px; }
+.join__card { width: 100%; max-width: 460px; border: 1px solid var(--z-line); }
+.join__title { font: 700 1.875rem/1.2 var(--z-display); margin: 0 0 6px; }
+.join__code :deep(input) { font-size: 1.375rem; font-weight: 700; letter-spacing: .16em; }
+.join__staff { color: var(--z-blue); font-weight: 600; }
+</style>
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'

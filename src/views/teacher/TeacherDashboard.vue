@@ -1,127 +1,80 @@
 <template>
-  <v-container fluid class="pa-4 pa-sm-6">
-
-    <!-- Header -->
-    <div class="d-flex align-center flex-wrap ga-3 mb-6">
-      <v-avatar size="48" rounded="xl" class="mr-1">
-        <v-img src="/zana.png" alt="ZANA" cover />
-      </v-avatar>
-      <div class="flex-grow-1">
-        <h1 class="text-h5 font-weight-bold">Dashboard Mësuesi</h1>
-        <p class="text-body-2 text-medium-emphasis">Krijoni dhe menaxhoni sesiont tuaja live</p>
-      </div>
-      <v-btn color="primary" prepend-icon="mdi-plus" size="large" rounded="xl" elevation="2" @click="showCreate = true">
-        Sesion i Ri
-      </v-btn>
-    </div>
-
-    <v-alert v-if="loadError" type="error" variant="tonal" rounded="xl" class="mb-6" closable>
-      Nuk u lidh me serverin: {{ loadError }}
+  <div class="z-page">
+    <PageHeader title="Sesionet e mia" :subtitle="`Mirë se erdhët, ${auth.user?.fullName}.`">
+      <v-btn color="primary" variant="flat" size="large" prepend-icon="mdi-microphone" @click="showCreate = true">Sesion i ri</v-btn>
+    </PageHeader>
+    <v-alert v-if="loadError" type="error" variant="tonal" class="mb-6">{{ loadError }}
+      <template #append><v-btn size="small" variant="text" @click="load">Provo përsëri</v-btn></template>
     </v-alert>
 
-    <!-- Stats cards -->
-    <v-row class="mb-6">
-      <v-col v-for="stat in stats" :key="stat.label" cols="6" sm="3">
-        <v-card rounded="xl" elevation="0" border class="pa-4">
-          <v-avatar :color="stat.color" size="40" rounded="lg" class="mb-3">
-            <v-icon color="white" size="20">{{ stat.icon }}</v-icon>
-          </v-avatar>
-          <div class="text-h4 font-weight-bold mb-0">{{ stat.value }}</div>
-          <div class="text-caption text-medium-emphasis mt-1">{{ stat.label }}</div>
-        </v-card>
-      </v-col>
-    </v-row>
+    <StatRow v-if="store.sessions.length" :items="stats" />
 
-    <!-- Ready to launch -->
-    <template v-if="pendingSessions.length">
-      <div class="d-flex align-center ga-2 mb-3">
-        <v-avatar color="blue" size="10" class="opacity-70" />
-        <span class="text-body-1 font-weight-bold">Gati për Nisje</span>
-        <v-chip size="small" color="blue" variant="tonal">{{ pendingSessions.length }}</v-chip>
-      </div>
-      <v-row class="mb-6">
-        <v-col v-for="s in pendingSessions" :key="s.id" cols="12" sm="6" lg="4">
-          <SessionCard :session="s" />
-        </v-col>
-      </v-row>
-    </template>
+    <section v-if="open.length" class="mb-8">
+      <h2 class="heading">{{ running.length ? 'Në zhvillim dhe gati' : 'Gati për të nisur' }}</h2>
+      <div class="grid"><SessionCard v-for="s in open" :key="s.id" :session="s" /></div>
+    </section>
 
-    <!-- Active -->
-    <template v-if="activeSessions.length">
-      <div class="d-flex align-center ga-2 mb-3">
-        <v-avatar color="success" size="10" />
-        <span class="text-body-1 font-weight-bold">Aktive Tani</span>
-        <v-chip size="small" color="success" variant="tonal">{{ activeSessions.length }}</v-chip>
-      </div>
-      <v-row class="mb-6">
-        <v-col v-for="s in activeSessions" :key="s.id" cols="12" sm="6" lg="4">
-          <SessionCard :session="s" />
-        </v-col>
-      </v-row>
-    </template>
+    <section v-if="ended.length">
+      <h2 class="heading">Të mbaruara</h2>
+      <div class="grid"><SessionCard v-for="s in ended.slice(0, limit)" :key="s.id" :session="s" /></div>
+      <div v-if="ended.length > limit" class="text-center mt-5"><v-btn variant="text" color="primary" @click="limit += 12">Shfaq më shumë</v-btn></div>
+    </section>
 
-    <!-- Past -->
-    <template v-if="endedSessions.length">
-      <div class="d-flex align-center ga-2 mb-3">
-        <span class="text-body-1 font-weight-bold">Sesiont e Kaluara</span>
-        <v-chip size="small" variant="tonal">{{ endedSessions.length }}</v-chip>
-      </div>
-      <v-row>
-        <v-col v-for="s in endedSessions" :key="s.id" cols="12" sm="6" lg="4">
-          <SessionCard :session="s" />
-        </v-col>
-      </v-row>
-    </template>
-
-    <!-- Empty state -->
-    <div v-if="!pendingSessions.length && !activeSessions.length && !endedSessions.length"
-      class="d-flex flex-column align-center justify-center py-16 text-center">
-      <v-sheet rounded="circle" color="primary-lighten-5" class="pa-6 mb-4">
-        <v-icon size="56" color="primary">mdi-video-wireless-outline</v-icon>
-      </v-sheet>
-      <h3 class="text-h6 font-weight-bold mb-2">Nuk ka sesione ende</h3>
-      <p class="text-body-2 text-medium-emphasis mb-6" style="max-width:320px">
-        Krijoni sesionin e parë dhe studentët mund t'ju dëgjojnë live me përkthim automatik!
-      </p>
-      <v-btn color="primary" size="large" prepend-icon="mdi-plus" rounded="xl" @click="showCreate = true">
-        Krijo Sesionin e Parë
-      </v-btn>
+    <div v-if="loaded && !store.sessions.length" class="z-panel">
+      <EmptyState title="Nisni leksionin e parë"
+        text="Krijoni një sesion, tregojuni studentëve kodin QR dhe filloni të flisni. Titrat e përkthyera dalin në telefonat e tyre.">
+        <v-btn color="primary" variant="flat" size="large" prepend-icon="mdi-microphone" @click="showCreate = true">Sesion i ri</v-btn>
+      </EmptyState>
     </div>
+    <v-progress-linear v-else-if="!loaded && !loadError" indeterminate color="primary" />
 
-    <CreateSessionModal v-model="showCreate" @created="onCreated" />
-  </v-container>
+    <CreateSessionModal v-model="showCreate" @created="(id) => router.push(`/teacher/session/${id}`)" />
+  </div>
 </template>
 
 <script setup>
 import { computed, ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { useSessionStore } from '../../stores/session.js'
-import { useWorkspaceStore } from '../../stores/workspace.js'
+import PageHeader from '../../components/shared/PageHeader.vue'
+import StatRow from '../../components/shared/StatRow.vue'
+import EmptyState from '../../components/shared/EmptyState.vue'
 import SessionCard from '../../components/teacher/SessionCard.vue'
 import CreateSessionModal from '../../components/teacher/CreateSessionModal.vue'
+import { useAuthStore } from '../../stores/auth.js'
+import { useSessionStore } from '../../stores/session.js'
 import { apiErrorMessage } from '../../services/api.js'
+import { formatMinutes, isEnded, isRunning, isWaiting, sessionMinutes } from '../../data/format.js'
 
-const sessionStore = useSessionStore()
-const workspaceStore = useWorkspaceStore()
+const auth = useAuthStore()
+const store = useSessionStore()
 const router = useRouter()
 const showCreate = ref(false)
-
+const loaded = ref(false)
 const loadError = ref('')
-onMounted(() => {
-  sessionStore.fetchSessions().then(() => { loadError.value = '' })
-    .catch((e) => { loadError.value = apiErrorMessage(e) })
-})
+const limit = ref(12)
 
-const pendingSessions = computed(() => sessionStore.sessions.filter(s => ['CREATED', 'WAITING'].includes(s.status)))
-const activeSessions = computed(() => sessionStore.sessions.filter(s => ['ACTIVE', 'PAUSED'].includes(s.status)))
-const endedSessions = computed(() => sessionStore.sessions.filter(s => ['ENDED', 'EXPIRED', 'FAILED'].includes(s.status)))
-
+const running = computed(() => store.sessions.filter(isRunning))
+const open = computed(() => [...running.value, ...store.sessions.filter(isWaiting)])
+const ended = computed(() => store.sessions.filter(isEnded))
 const stats = computed(() => [
-  { label: 'Gjithsej Sesione', value: sessionStore.sessions.length, icon: 'mdi-video-wireless', color: 'primary' },
-  { label: 'Aktive Tani', value: activeSessions.value.filter(s => s.status === 'ACTIVE').length, icon: 'mdi-broadcast', color: 'success' },
-  { label: 'Studentë të lidhur', value: sessionStore.sessions.reduce((a, s) => a + (s.participantCount ?? 0), 0), icon: 'mdi-account-group', color: 'blue' },
-  { label: 'Të Përfunduara', value: endedSessions.value.length, icon: 'mdi-check-circle', color: 'teal' },
+  { label: 'Sesione gjithsej', value: store.sessions.length },
+  { label: 'Live tani', value: running.value.length, live: running.value.length > 0 },
+  { label: 'Kohë live', value: formatMinutes(store.sessions.reduce((sum, s) => sum + sessionMinutes(s), 0)) },
 ])
 
-function onCreated(id) { router.push(`/teacher/session/${id}`) }
+async function load() {
+  loadError.value = ''
+  try {
+    await store.fetchSessions()
+    loaded.value = true
+  } catch (e) {
+    loadError.value = apiErrorMessage(e, 'Sesionet nuk u ngarkuan.')
+  }
+}
+onMounted(load)
 </script>
+
+<style scoped>
+.heading { font: 650 1.1875rem/1.3 var(--z-display); margin: 0 0 12px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 16px; }
+</style>

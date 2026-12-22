@@ -1,76 +1,42 @@
 <template>
-  <v-card rounded="xl" :elevation="isActive ? 4 : 1" :border="isActive ? 'success md' : true" class="h-100">
-
-    <!-- Status banner for active -->
-    <div v-if="isActive" class="d-flex align-center ga-2 px-4 py-2"
-      style="background: linear-gradient(90deg, #e8f5e9, #f1f8e9)">
-      <v-badge dot color="success" inline />
-      <span class="text-caption font-weight-bold text-success">LIVE TANI</span>
-      <v-spacer />
-      <span class="text-caption text-medium-emphasis">{{ session.participantCount }} studentë</span>
-    </div>
-
-    <v-card-item class="pt-3">
-      <template #prepend>
-        <v-avatar :color="statusColor" size="44" rounded="xl" class="mr-2">
-          <v-icon color="white" size="22">{{ statusIcon }}</v-icon>
-        </v-avatar>
-      </template>
-      <v-card-title class="text-body-1 font-weight-bold">{{ session.title }}</v-card-title>
-      <v-card-subtitle>{{ session.courseName }}</v-card-subtitle>
-      <template #append>
-        <StatusChip :status="session.status" />
-      </template>
-    </v-card-item>
-
-    <v-card-text class="pt-1 pb-2">
-      <!-- Languages -->
-      <div class="d-flex align-center ga-1 flex-wrap mb-3">
-        <LanguageBadge :lang="session.sourceLanguage" />
-        <v-icon size="14" color="grey">mdi-arrow-right</v-icon>
-        <LanguageBadge v-for="lang in session.targetLanguages" :key="lang" :lang="lang" />
+  <article class="card z-panel" :class="{ 'card--live': running }">
+    <header>
+      <div class="card__title">
+        <h3>{{ session.title }}</h3>
+        <p v-if="session.courseName" class="z-soft">{{ session.courseName }}</p>
       </div>
-
-      <!-- Info chips -->
-      <div class="d-flex flex-wrap ga-2">
-        <v-chip size="small" variant="tonal" color="primary" prepend-icon="mdi-key-variant"
-          style="letter-spacing:2px; font-weight:700">{{ session.joinCode }}</v-chip>
-        <v-chip size="small" variant="tonal"
-          :prepend-icon="session.accessMode === 'CLOSED' ? 'mdi-lock' : 'mdi-lock-open-outline'">
-          {{ session.accessMode === 'CLOSED' ? 'Privat' : 'I Hapur' }}
-        </v-chip>
-        <v-chip v-if="session.startedAt" size="small" variant="tonal" prepend-icon="mdi-clock-outline">
-          {{ formatDate(session.startedAt) }}
-        </v-chip>
-      </div>
-    </v-card-text>
-
-    <v-divider />
-    <v-card-actions class="px-4 py-3 ga-2">
-      <v-btn v-if="['ACTIVE','PAUSED'].includes(session.status)"
-        color="primary" variant="flat" prepend-icon="mdi-open-in-app" rounded="xl"
-        :to="`/teacher/session/${session.id}`">Hap</v-btn>
-
-      <v-btn v-if="['ENDED', 'EXPIRED', 'FAILED'].includes(session.status)"
-        color="secondary" variant="tonal" prepend-icon="mdi-file-document-outline" rounded="xl"
-        :to="`/teacher/session/${session.id}/transcript`">Transcript</v-btn>
-
-      <v-btn v-if="['CREATED','WAITING'].includes(session.status)"
-        color="success" variant="flat" prepend-icon="mdi-play" rounded="xl"
-        :to="`/teacher/session/${session.id}`">Fillo Sesionin</v-btn>
-
-      <v-spacer />
-      <v-menu>
-        <template #activator="{ props: menuProps }">
-          <v-btn size="small" variant="text" icon="mdi-dots-vertical" aria-label="Më shumë veprime" v-bind="menuProps" />
+      <v-menu location="bottom end">
+        <template #activator="{ props: menu }">
+          <v-btn v-bind="menu" icon="mdi-dots-vertical" variant="text" size="small" :aria-label="`Veprime për ${session.title}`" class="mt-n1 mr-n2" />
         </template>
-        <v-list density="compact" rounded="lg">
-          <v-list-item prepend-icon="mdi-content-copy" title="Kopjo linkun e hyrjes" @click="copyLink" />
-          <v-list-item v-if="!['ACTIVE','PAUSED'].includes(session.status)" prepend-icon="mdi-delete-outline"
-            title="Fshi sesionin" base-color="error" @click="confirmDelete = true" />
+        <v-list rounded="lg">
+          <v-list-item v-if="!ended" prepend-icon="mdi-content-copy" title="Kopjo linkun për studentët" @click="copyLink" />
+          <v-list-item v-if="!running" prepend-icon="mdi-delete-outline" title="Fshi sesionin" base-color="error" @click="confirmDelete = true" />
         </v-list>
       </v-menu>
-    </v-card-actions>
+    </header>
+
+    <div class="card__langs">
+      <LanguageBadge :lang="session.sourceLanguage" />
+      <template v-if="targets.length">
+        <v-icon size="16" class="z-soft" aria-label="përkthehet në">mdi-arrow-right</v-icon>
+        <LanguageBadge v-for="lang in targets.slice(0, 3)" :key="lang" :lang="lang" />
+        <span v-if="targets.length > 3" class="z-soft text-caption">+{{ targets.length - 3 }}</span>
+      </template>
+    </div>
+
+    <p class="card__meta z-soft">
+      <template v-if="ended">{{ formatDateTime(session.startedAt ?? session.createdAt) }}<template v-if="session.startedAt">, {{ formatMinutes(sessionMinutes(session)) }}</template></template>
+      <template v-else>Kodi <span class="z-code">{{ session.joinCode }}</span><template v-if="running">, {{ session.participantCount }} studentë</template></template>
+    </p>
+
+    <footer>
+      <StatusChip :status="session.status" />
+      <v-spacer />
+      <v-btn v-if="ended" variant="tonal" color="primary" :to="`/teacher/session/${session.id}/transcript`">Transkripti</v-btn>
+      <v-btn v-else variant="flat" color="primary" :to="`/teacher/session/${session.id}`">{{ running ? 'Kthehu te leksioni' : 'Hap sesionin' }}</v-btn>
+    </footer>
+
     <v-dialog v-model="confirmDelete" max-width="380">
       <v-card rounded="xl">
         <v-card-title class="pt-5 px-6">Të fshihet sesioni?</v-card-title>
@@ -82,47 +48,58 @@
         </v-card-actions>
       </v-card>
     </v-dialog>
-  </v-card>
+    <v-snackbar v-model="notice.show" timeout="4000">{{ notice.text }}</v-snackbar>
+  </article>
 </template>
 
 <script setup>
 import { computed, ref } from 'vue'
 import { useSessionStore } from '../../stores/session.js'
+import { apiErrorMessage } from '../../services/api.js'
+import { formatDateTime, formatMinutes, isEnded, isRunning, joinUrl, sessionMinutes } from '../../data/format.js'
 import StatusChip from '../shared/StatusChip.vue'
 import LanguageBadge from '../shared/LanguageBadge.vue'
 
-const props = defineProps({ session: Object })
+const props = defineProps({ session: { type: Object, required: true } })
 const sessionStore = useSessionStore()
 const confirmDelete = ref(false)
 const deleting = ref(false)
+const notice = ref({ show: false, text: '' })
+
+const running = computed(() => isRunning(props.session))
+const ended = computed(() => isEnded(props.session))
+const targets = computed(() => props.session.targetLanguages ?? [])
 
 async function remove() {
   deleting.value = true
   try {
     await sessionStore.deleteSession(props.session.id)
+  } catch (e) {
+    notice.value = { show: true, text: apiErrorMessage(e, 'Sesioni nuk u fshi. Provoni përsëri.') }
   } finally {
     deleting.value = false
     confirmDelete.value = false
   }
 }
 
-function copyLink() {
-  const url = `${window.location.origin}${window.location.pathname}#/student/join/${props.session.joinCode}`
-  navigator.clipboard?.writeText(url)
-}
-
-const isActive = computed(() => props.session.status === 'ACTIVE')
-const statusColor = computed(() => ({
-  CREATED: 'grey', WAITING: 'blue', ACTIVE: 'success',
-  PAUSED: 'warning', ENDED: 'blue-grey', FAILED: 'error', EXPIRED: 'grey'
-}[props.session.status] ?? 'grey'))
-const statusIcon = computed(() => ({
-  CREATED: 'mdi-clock-outline', WAITING: 'mdi-dots-horizontal-circle',
-  ACTIVE: 'mdi-broadcast', PAUSED: 'mdi-pause', ENDED: 'mdi-check',
-  FAILED: 'mdi-alert', EXPIRED: 'mdi-timer-off'
-}[props.session.status] ?? 'mdi-help'))
-
-function formatDate(iso) {
-  return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+async function copyLink() {
+  try {
+    await navigator.clipboard.writeText(joinUrl(props.session.joinCode))
+    notice.value = { show: true, text: 'Linku u kopjua.' }
+  } catch {
+    notice.value = { show: true, text: `Kopjimi nuk u lejua. Jepuni studentëve kodin ${props.session.joinCode}.` }
+  }
 }
 </script>
+
+<style scoped>
+.card { display: flex; flex-direction: column; gap: 12px; padding: 18px 20px; }
+.card--live { border-color: rgb(var(--v-theme-success)); box-shadow: 0 0 0 1px rgb(var(--v-theme-success)); }
+.card header, .card footer { display: flex; align-items: flex-start; gap: 8px; }
+.card footer { align-items: center; margin-top: auto; padding-top: 4px; }
+.card__title { flex: 1; min-width: 0; }
+.card h3 { font: 650 1.125rem/1.35 var(--z-body); margin: 0; overflow-wrap: anywhere; }
+.card__title p, .card__meta { font-size: .9375rem; }
+.card__langs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.card__meta .z-code { color: var(--z-ink); }
+</style>

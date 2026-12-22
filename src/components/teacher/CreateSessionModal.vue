@@ -1,171 +1,41 @@
 <template>
-  <v-dialog v-model="model" max-width="560" persistent scrollable>
-    <v-card rounded="xl">
+  <v-dialog v-model="model" max-width="560" :fullscreen="xs" scrollable>
+    <v-card :rounded="xs ? 0 : 'xl'">
+      <v-card-title class="d-flex align-center pt-5 px-6">
+        <span class="text-h6 font-weight-bold">Sesion i ri</span><v-spacer />
+        <v-btn icon="mdi-close" variant="text" aria-label="Mbyll" class="mr-n3" @click="model = false" />
+      </v-card-title>
 
-      <!-- Header -->
-      <v-sheet color="primary" rounded="t-xl" class="px-6 py-5">
-        <div class="d-flex align-center ga-3">
-          <v-avatar color="white" size="40" rounded="lg">
-            <v-icon color="primary" size="22">mdi-plus-circle</v-icon>
-          </v-avatar>
-          <div>
-            <div class="text-h6 font-weight-bold text-white">Sesion i Ri</div>
-            <div class="text-caption text-white opacity-80">Plotëso të dhënat e sesionit</div>
+      <v-card-text class="px-6">
+        <v-form ref="formRef" @submit.prevent="submit">
+          <v-text-field v-model="form.title" label="Titulli i leksionit" placeholder="p.sh. Hyrje në biologji" maxlength="255" autofocus
+            :rules="[v => !!v?.trim() || 'Shkruani titullin']" class="mb-2 mt-2" />
+          <v-combobox v-model="form.courseId" :items="courses" label="Kursi (opsional)" maxlength="100" hide-details class="mb-6" />
+
+          <v-autocomplete v-model="form.sourceLanguage" :items="languageItems" :disabled="form.autoDetectSource" label="Ju flisni" hide-details
+            prepend-inner-icon="mdi-microphone-outline" />
+          <v-checkbox v-if="configStore.serverStt" v-model="form.autoDetectSource" label="Gjeje vetë gjuhën ndërsa flas" color="primary" density="compact" hide-details />
+          <v-autocomplete v-model="form.targetLanguages" :items="targetLangItems" multiple chips closable-chips label="Përkthe në" class="mt-4"
+            prepend-inner-icon="mdi-translate" hint="Studentët zgjedhin mes këtyre gjuhëve. Bosh do të thotë pa përkthim." persistent-hint />
+
+          <v-btn variant="text" class="mt-4 ml-n4" :append-icon="more ? 'mdi-chevron-up' : 'mdi-chevron-down'" :aria-expanded="more" @click="more = !more">Më shumë opsione</v-btn>
+          <div v-show="more" class="pt-2">
+            <v-select v-if="configStore.config?.authMode === 'oidc'" v-model="form.accessMode" :items="accessModes" label="Kush mund të hyjë" />
+            <v-text-field v-model.number="form.maxParticipants" label="Maksimumi i studentëve" type="number" min="1" :max="maxParticipants" hide-details class="mb-2" />
+            <v-switch v-model="form.studentTranscriptDownloadEnabled" label="Studentët mund ta shkarkojnë transkriptin" color="primary" density="compact" hide-details />
+            <v-switch v-model="form.transcriptStorageEnabled" label="Ruaj transkriptin pas leksionit" color="primary" density="compact" hide-details
+              :disabled="configStore.config && !configStore.config.storeTranscripts" />
+            <v-switch v-model="form.recordingEnabled" label="Regjistro zërin tim (studentët nuk e marrin)" color="primary" density="compact" hide-details
+              :disabled="configStore.config && !configStore.config.allowRecording" />
           </div>
-          <v-spacer />
-          <v-btn icon="mdi-close" variant="text" color="white" @click="model = false" />
-        </div>
-      </v-sheet>
-
-      <v-card-text class="pa-6">
-        <v-form ref="formRef">
-
-          <!-- Step 1: Info bazë -->
-          <div class="text-caption font-weight-bold text-medium-emphasis mb-3 text-uppercase" style="letter-spacing:0.8px">
-            📋 Informacioni Bazë
-          </div>
-
-          <v-text-field
-            v-model="form.title"
-            label="Titulli i Sesionit"
-            placeholder="p.sh. Hyrje në Machine Learning"
-            prepend-inner-icon="mdi-text"
-            :rules="[r => !!r || 'Titulli është i detyrueshëm']"
-            variant="outlined"
-            rounded="lg"
-            class="mb-3"
-          />
-
-          <v-select
-            v-model="form.courseId"
-            label="Kursi"
-            prepend-inner-icon="mdi-book-open-outline"
-            :items="courses"
-            item-title="name"
-            item-value="id"
-            variant="outlined"
-            rounded="lg"
-            class="mb-4"
-          />
-
-          <v-divider class="mb-4" />
-
-          <!-- Step 2: Gjuhët -->
-          <div class="text-caption font-weight-bold text-medium-emphasis mb-3 text-uppercase" style="letter-spacing:0.8px">
-            🌍 Gjuhët
-          </div>
-
-          <v-switch
-            v-model="form.autoDetectSource"
-            color="primary" density="compact" class="mb-1"
-            label="Zbulim automatik i gjuhës (STT në server e gjen vetë)"
-            :disabled="!configStore.serverStt"
-            hide-details
-          />
-          <v-autocomplete
-            v-model="form.sourceLanguage"
-            label="Gjuha e Mësuesit (burim)"
-            prepend-inner-icon="mdi-microphone"
-            :items="languageItems"
-            :disabled="form.autoDetectSource"
-            variant="outlined"
-            rounded="lg"
-            class="mb-3 mt-2"
-            :hint="form.autoDetectSource ? 'Do të zbulohet automatikisht ndërsa flisni' : 'Gjuha në të cilën do të flisni'"
-            persistent-hint
-          />
-
-          <v-autocomplete
-            v-model="form.targetLanguages"
-            label="Gjuhët e përkthimit (opsionale)"
-            prepend-inner-icon="mdi-translate"
-            :items="targetLangItems"
-            multiple
-            chips
-            closable-chips
-            variant="outlined"
-            rounded="lg"
-            class="mb-4"
-            hint="Zgjidh gjuhët që do të përkthehen; studentët zgjedhin mes tyre. Lëre bosh = shfaqet vetëm gjuha që flet, pa përkthim."
-            persistent-hint
-          />
-
-          <v-divider class="mb-4" />
-
-          <!-- Step 3: Aksesi -->
-          <div class="text-caption font-weight-bold text-medium-emphasis mb-3 text-uppercase" style="letter-spacing:0.8px">
-            🔐 Aksesi & Limitet
-          </div>
-
-          <v-row class="mb-3">
-            <v-col cols="12" sm="6">
-              <v-select
-                v-model="form.accessMode"
-                label="Mënyra e Aksesit"
-                prepend-inner-icon="mdi-shield-account"
-                :items="accessModes"
-                variant="outlined"
-                rounded="lg"
-              />
-            </v-col>
-            <v-col cols="12" sm="6">
-              <v-text-field
-                v-model.number="form.maxParticipants"
-                label="Max Studentë"
-                type="number"
-                prepend-inner-icon="mdi-account-group"
-                min="1"
-                max="1000"
-                variant="outlined"
-                rounded="lg"
-              />
-            </v-col>
-          </v-row>
-
-          <!-- Switches -->
-          <v-sheet rounded="xl" border class="pa-4">
-            <v-switch
-              v-model="form.studentTranscriptDownloadEnabled"
-              label="Studentët mund të shkarkojnë transcript-in"
-              color="primary"
-              density="compact"
-              hide-details
-              class="mb-2"
-            />
-            <v-switch
-              v-model="form.transcriptStorageEnabled"
-              label="Ruaj transkriptin pas sesionit"
-              color="primary"
-              density="compact"
-              hide-details
-              class="mb-2"
-              :disabled="configStore.config && !configStore.config.storeTranscripts"
-            />
-            <v-switch
-              v-model="form.recordingEnabled"
-              label="Regjistro audio e mësuesit (server-side)"
-              color="primary"
-              density="compact"
-              hide-details
-              :disabled="configStore.config && !configStore.config.allowRecording"
-            />
-            <p class="text-caption text-medium-emphasis mt-2 mb-0">
-              Audio nuk ruhet si parazgjedhje. Regjistrimet nuk janë kurrë të dukshme për studentët.
-            </p>
-          </v-sheet>
-          <v-alert v-if="error" type="error" variant="tonal" density="compact" rounded="lg" class="mt-4">{{ error }}</v-alert>
-
+          <v-alert v-if="error" type="error" variant="tonal" density="compact" class="mt-4" role="alert">{{ error }}</v-alert>
         </v-form>
       </v-card-text>
 
-      <v-divider />
-      <v-card-actions class="px-6 py-4 ga-2">
-        <v-btn variant="text" rounded="lg" size="large" @click="model = false">Anulo</v-btn>
+      <v-card-actions class="px-6 pb-5 pt-3">
         <v-spacer />
-        <v-btn color="primary" variant="flat" prepend-icon="mdi-play-circle"
-          size="large" rounded="xl" :loading="saving" @click="submit">
-          Krijo & Hap
-        </v-btn>
+        <v-btn variant="text" size="large" @click="model = false">Anulo</v-btn>
+        <v-btn color="primary" variant="flat" size="large" class="px-6" :loading="saving" @click="submit">Krijo sesionin</v-btn>
       </v-card-actions>
     </v-card>
   </v-dialog>
@@ -174,28 +44,33 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import { useSessionStore } from '../../stores/session.js'
-import { useWorkspaceStore } from '../../stores/workspace.js'
+import { useDisplay } from 'vuetify'
 import { useConfigStore, LANGUAGE_META } from '../../stores/config.js'
 import { apiErrorMessage } from '../../services/api.js'
 
 const model = defineModel()
 const emit = defineEmits(['created'])
 const sessionStore = useSessionStore()
-const workspaceStore = useWorkspaceStore()
+const { xs } = useDisplay()
+const more = ref(false)
 const configStore = useConfigStore()
 const formRef = ref()
 const saving = ref(false)
 const error = ref('')
 
+const maxParticipants = computed(() => configStore.config?.maxParticipantsPerSession ?? 300)
+
+/** Teachers usually repeat the same course and languages, so the last session fills them in. */
 function defaults() {
+  const last = sessionStore.sessions[0]
   return {
     title: '',
-    courseId: workspaceStore.courses[0]?.id ?? null,
-    sourceLanguage: 'IT',
+    courseId: last?.courseId ?? null,
+    sourceLanguage: last?.sourceLanguage ?? 'IT',
     autoDetectSource: false,
-    targetLanguages: [],
+    targetLanguages: [...(last?.targetLanguages ?? [])],
     accessMode: 'OPEN',
-    maxParticipants: configStore.config?.maxParticipantsPerSession ?? 300,
+    maxParticipants: maxParticipants.value,
     recordingEnabled: false,
     studentTranscriptDownloadEnabled: true,
     transcriptStorageEnabled: true,
@@ -203,9 +78,15 @@ function defaults() {
 }
 const form = ref(defaults())
 
-watch(model, (open) => { if (open) { configStore.load(); error.value = '' } })
+watch(model, async (open) => {
+  if (!open) return
+  error.value = ''
+  more.value = false
+  await configStore.load()
+  form.value = { ...defaults(), title: form.value.title }
+})
 
-const courses = computed(() => workspaceStore.courses)
+const courses = computed(() => [...new Set(sessionStore.sessions.map(s => s.courseId).filter(Boolean))])
 const langItem = (v) => ({ title: `${LANGUAGE_META[v]?.flag ?? ''} ${LANGUAGE_META[v]?.label ?? v}`, value: v })
 const languageItems = computed(() => configStore.sourceLanguages.map(langItem))
 const targetLangItems = computed(() => configStore.targetLanguages.filter(l => l !== form.value.sourceLanguage).map(langItem))
@@ -214,8 +95,8 @@ watch(() => form.value.sourceLanguage, (src) => {
 })
 
 const accessModes = [
-  { title: '🔓 I Hapur — kushdo me QR/link', value: 'OPEN' },
-  { title: '🔒 I Mbyllur — vetëm përdorues të autentikuar', value: 'CLOSED' },
+  { title: 'Kushdo që ka kodin', value: 'OPEN' },
+  { title: 'Vetëm përdorues me llogari', value: 'CLOSED' },
 ]
 
 function resetForm() {
@@ -229,7 +110,7 @@ async function submit() {
   saving.value = true
   error.value = ''
   try {
-    const payload = { ...form.value, title: form.value.title.trim(), sourceLanguage: form.value.autoDetectSource ? 'AUTO' : form.value.sourceLanguage }
+    const payload = { ...form.value, title: form.value.title.trim(), courseId: form.value.courseId?.trim() || null, sourceLanguage: form.value.autoDetectSource ? 'AUTO' : form.value.sourceLanguage }
     const session = await sessionStore.createSession(payload)
     model.value = false
     resetForm()

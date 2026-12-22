@@ -1,19 +1,14 @@
 <template>
-  <v-container class="pa-3 pa-sm-4 pa-md-6" max-width="900">
-    <div class="d-flex align-center flex-wrap ga-3 mb-4 mb-sm-6">
-      <v-btn icon="mdi-arrow-left" variant="text" size="small" to="/teacher" class="mr-1" />
-      <div class="flex-grow-1">
-        <h1 class="text-h6 font-weight-bold">Transkripti i sesionit</h1>
-        <p v-if="session" class="text-body-2 text-medium-emphasis">{{ session.title }}</p>
-      </div>
+  <div class="z-page">
+    <PageHeader title="Transkripti" :subtitle="session?.title" :back="auth.role === 'TEACHER' ? '/teacher' : '/admin/sessions'">
       <div class="d-flex ga-2 flex-wrap d-print-none">
-        <v-btn variant="tonal" prepend-icon="mdi-download" rounded="lg" size="small" @click="exportAs('txt')">.txt</v-btn>
-        <v-btn variant="tonal" prepend-icon="mdi-subtitles-outline" rounded="lg" size="small" @click="exportAs('srt')">.srt</v-btn>
-        <v-btn variant="tonal" prepend-icon="mdi-closed-caption-outline" rounded="lg" size="small" @click="exportAs('vtt')">.vtt</v-btn>
-        <v-btn color="primary" variant="flat" prepend-icon="mdi-file-pdf-box" rounded="lg" size="small" @click="exportPdf">PDF</v-btn>
-        <v-btn v-if="recording" variant="tonal" color="secondary" prepend-icon="mdi-waveform" rounded="lg" size="small" @click="downloadRecording">Regjistrimi</v-btn>
+        <v-btn variant="tonal" prepend-icon="mdi-download" size="small" @click="exportAs('txt')">.txt</v-btn>
+        <v-btn variant="tonal" prepend-icon="mdi-subtitles-outline" size="small" @click="exportAs('srt')">.srt</v-btn>
+        <v-btn variant="tonal" prepend-icon="mdi-closed-caption-outline" size="small" @click="exportAs('vtt')">.vtt</v-btn>
+        <v-btn color="primary" variant="flat" prepend-icon="mdi-file-pdf-box" size="small" @click="exportPdf">PDF</v-btn>
+        <v-btn v-if="recording" variant="tonal" color="secondary" prepend-icon="mdi-waveform" size="small" @click="downloadRecording">Regjistrimi</v-btn>
       </div>
-    </div>
+    </PageHeader>
 
     <div v-if="!session" class="text-center py-12">
       <v-icon size="64" color="grey-lighten-2">mdi-file-search</v-icon>
@@ -33,9 +28,9 @@
       </v-card>
 
       <v-tabs v-model="activeTab" color="primary" class="mb-4">
-        <v-tab value="original"><LanguageBadge :lang="session.sourceLanguage" class="mr-2" /> Origjinali</v-tab>
+        <v-tab value="original">Origjinali</v-tab>
         <v-tab v-for="lang in session.targetLanguages" :key="lang" :value="lang">
-          <LanguageBadge :lang="lang" class="mr-2" /> {{ langLabel(lang) }}
+          {{ langLabel(lang) }}
         </v-tab>
         <v-tab value="all"><v-icon start>mdi-view-list</v-icon> Të gjitha</v-tab>
       </v-tabs>
@@ -69,10 +64,12 @@
     </template>
 
     <v-snackbar v-model="snack.show" :color="snack.color" timeout="3000" location="bottom">{{ snack.text }}</v-snackbar>
-  </v-container>
+  </div>
 </template>
 
 <script setup>
+import PageHeader from '../../components/shared/PageHeader.vue'
+import { useAuthStore } from '../../stores/auth.js'
 import { computed, ref, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { useSessionStore } from '../../stores/session.js'
@@ -83,6 +80,7 @@ import StatusChip from '../../components/shared/StatusChip.vue'
 import LanguageBadge from '../../components/shared/LanguageBadge.vue'
 
 const route = useRoute()
+const auth = useAuthStore()
 const sessionStore = useSessionStore()
 const sessionId = route.params.id
 const session = computed(() => sessionStore.getSession(sessionId))

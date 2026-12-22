@@ -1,13 +1,8 @@
 <template>
-  <v-container class="pa-3 pa-sm-4 pa-md-6" max-width="960">
-    <div class="d-flex align-center flex-wrap ga-3 mb-4 mb-sm-6">
-      <v-btn icon="mdi-arrow-left" variant="text" size="small" to="/admin" aria-label="Kthehu" />
-      <div class="flex-grow-1">
-        <h1 class="text-h6 text-sm-h5 font-weight-bold">Cilësimet e sistemit</h1>
-        <p class="text-body-2 text-medium-emphasis">Gjuhët, zërat, limitet, ruajtja e të dhënave dhe privatësia</p>
-      </div>
-      <v-btn color="primary" variant="flat" prepend-icon="mdi-content-save" rounded="lg" :loading="saving" :disabled="!form" @click="save">Ruaj</v-btn>
-    </div>
+  <div class="z-page">
+    <PageHeader title="Cilësimet" subtitle="Gjuhët, kufijtë dhe ruajtja e të dhënave për të gjithë platformën.">
+      <v-btn color="primary" variant="flat" prepend-icon="mdi-content-save" :loading="saving" :disabled="!form" @click="save">Ruaj</v-btn>
+    </PageHeader>
 
     <v-alert v-if="error" type="error" variant="tonal" rounded="xl" class="mb-4">{{ error }}</v-alert>
     <v-progress-linear v-if="!form && !error" indeterminate color="primary" />
@@ -79,10 +74,11 @@
       </v-row>
     </template>
     <v-snackbar v-model="snack" color="success" timeout="2500">Cilësimet u ruajtën</v-snackbar>
-  </v-container>
+  </div>
 </template>
 
 <script setup>
+import PageHeader from '../../components/shared/PageHeader.vue'
 import { ref, computed, onMounted } from 'vue'
 import { adminApi } from '../../services/providerApi.js'
 import { apiErrorMessage } from '../../services/api.js'

@@ -1,17 +1,15 @@
 <template>
-  <v-chip :color="color" size="small" variant="tonal" class="font-weight-bold">
-    <template #prepend>
-      <span style="font-size:13px; line-height:1">{{ flag }}</span>
-    </template>
-    {{ label }}
-  </v-chip>
+  <span class="lang"><span aria-hidden="true">{{ meta?.flag ?? '🌐' }}</span>{{ meta?.label ?? lang }}</span>
 </template>
 
 <script setup>
 import { computed } from 'vue'
+import { LANGUAGE_META } from '../../data/languages.js'
+
 const props = defineProps({ lang: String })
-const data = { IT: { flag: '🇮🇹', label: 'Italisht', color: 'green' }, EN: { flag: '🇬🇧', label: 'Anglisht', color: 'blue' }, SQ: { flag: '🇦🇱', label: 'Shqip', color: 'red' } }
-const flag = computed(() => data[props.lang]?.flag ?? '🌐')
-const label = computed(() => data[props.lang]?.label ?? props.lang)
-const color = computed(() => data[props.lang]?.color ?? 'grey')
+const meta = computed(() => LANGUAGE_META[props.lang])
 </script>
+
+<style scoped>
+.lang { display: inline-flex; align-items: center; gap: 5px; font-size: .8125rem; font-weight: 600; white-space: nowrap; }
+</style>

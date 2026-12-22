@@ -1,5 +1,5 @@
 <template>
-  <v-layout style="height:100vh; overflow:hidden" :class="{ 'zana-high-contrast': uiStore.highContrastMode }">
+  <v-layout style="height:100dvh; overflow:hidden" :class="{ 'zana-high-contrast': uiStore.highContrastMode }">
 
     <!-- APP BAR -->
     <v-app-bar flat border="b" height="60" density="compact" color="surface">
@@ -20,7 +20,7 @@
         <div class="d-flex align-center ga-1 pr-2">
           <v-menu>
             <template #activator="{ props: act }">
-              <v-btn v-bind="act" size="small" variant="tonal" rounded="lg" class="px-2" aria-label="Zgjidh gjuhën e caption-eve">
+              <v-btn v-bind="act" size="small" variant="tonal" class="px-2" aria-label="Zgjidh gjuhën e caption-eve">
                 <span style="font-size:16px">{{ LANGUAGE_META[selectedLanguage]?.flag ?? '🌐' }}</span>
                 <span class="ml-1 text-caption font-weight-bold">{{ LANGUAGE_META[selectedLanguage]?.short ?? selectedLanguage }}</span>
                 <v-icon size="16" class="ml-1">mdi-menu-down</v-icon>
@@ -68,16 +68,16 @@
       <v-divider />
       <SettingsPanelContent v-bind="settingsProps" v-on="settingsListeners" />
       <div class="px-4 pb-4">
-        <v-btn-toggle v-model="captionMode" mandatory density="comfortable" rounded="lg" color="primary" class="mb-3" aria-label="Lloji i caption-eve">
+        <v-btn-toggle v-model="captionMode" mandatory density="comfortable" color="primary" class="mb-3" aria-label="Lloji i caption-eve">
           <v-btn value="translated" size="small">Të përkthyera</v-btn>
           <v-btn value="original" size="small">Origjinale</v-btn>
         </v-btn-toggle>
-        <v-btn v-if="canDownload" block variant="tonal" prepend-icon="mdi-download" rounded="lg" @click="downloadTranscript">Shkarko transkriptin</v-btn>
+        <v-btn v-if="canDownload" block variant="tonal" prepend-icon="mdi-download" @click="downloadTranscript">Shkarko transkriptin</v-btn>
       </div>
     </v-navigation-drawer>
 
     <v-main>
-      <v-sheet :color="uiStore.darkMode ? '#121212' : '#F5F5F5'" class="d-flex flex-column" style="height:100%; position:relative">
+      <v-sheet :color="'background'" class="d-flex flex-column" style="height:100%; position:relative">
 
         <!-- AI voice disclosure (spec 4.5 / 11) -->
         <v-sheet v-if="audioEnabled" color="blue-lighten-5" class="d-flex align-center ga-2 px-4 py-1 flex-shrink-0" role="note">
@@ -97,7 +97,7 @@
           <v-icon size="56" color="grey">mdi-check-circle-outline</v-icon>
           <p class="text-h6 font-weight-bold">Sesioni përfundoi</p>
           <p class="text-body-2 text-medium-emphasis">Faleminderit që ndoqët mësimin.</p>
-          <v-btn v-if="canDownload" color="primary" prepend-icon="mdi-download" rounded="xl" @click="downloadTranscript">Shkarko transkriptin</v-btn>
+          <v-btn v-if="canDownload" color="primary" prepend-icon="mdi-download" @click="downloadTranscript">Shkarko transkriptin</v-btn>
           <v-btn variant="text" @click="leave">Dil</v-btn>
         </div>
 
@@ -105,7 +105,7 @@
         <div v-else-if="live.status.value === 'UNAUTHORIZED'" class="d-flex flex-column align-center justify-center flex-grow-1 ga-3 pa-6 text-center">
           <v-icon size="56" color="error">mdi-lock-alert</v-icon>
           <p class="text-body-1 font-weight-bold">Leja juaj për këtë sesion ka skaduar.</p>
-          <v-btn color="primary" rounded="xl" @click="rejoin">Hyr përsëri</v-btn>
+          <v-btn color="primary" @click="rejoin">Hyr përsëri</v-btn>
         </div>
 
         <!-- Waiting -->
@@ -132,8 +132,8 @@
             </div>
             <v-sheet
               rounded="xl"
-              :color="uiStore.darkMode ? '#1E1E1E' : 'white'"
-              :style="`border-left: 4px solid ${seg.isFinal ? '#1565C0' : '#FF9800'}; opacity: ${seg.isFinal ? 1 : 0.85}`"
+              :color="'surface'"
+              :style="`border-left: 4px solid ${seg.isFinal ? 'var(--z-blue)' : 'rgb(var(--v-theme-warning))'}; opacity: ${seg.isFinal ? 1 : 0.85}`"
               class="pa-4 pa-sm-5" elevation="2"
             >
               <p class="ma-0 font-weight-medium" :class="uiStore.darkMode ? 'text-white' : ''"
@@ -179,14 +179,14 @@
         <v-divider />
         <SettingsPanelContent v-bind="settingsProps" v-on="settingsListeners" />
         <div class="px-4 pb-6">
-          <v-btn-toggle v-model="captionMode" mandatory density="comfortable" rounded="lg" color="primary" class="mb-3">
+          <v-btn-toggle v-model="captionMode" mandatory density="comfortable" color="primary" class="mb-3">
             <v-btn value="translated" size="small">Të përkthyera</v-btn>
             <v-btn value="original" size="small">Origjinale</v-btn>
           </v-btn-toggle>
           <div class="d-flex ga-2 mb-3">
             <v-btn variant="tonal" size="small" prepend-icon="mdi-contrast-circle" @click="uiStore.toggleHighContrast()">Kontrast</v-btn>
           </div>
-          <v-btn v-if="canDownload" block variant="tonal" prepend-icon="mdi-download" rounded="lg" @click="downloadTranscript">Shkarko transkriptin</v-btn>
+          <v-btn v-if="canDownload" block variant="tonal" prepend-icon="mdi-download" @click="downloadTranscript">Shkarko transkriptin</v-btn>
         </div>
       </v-sheet>
     </v-bottom-sheet>

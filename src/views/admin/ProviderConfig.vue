@@ -1,13 +1,8 @@
 <template>
-  <v-container fluid class="pa-3 pa-sm-4 pa-md-6">
-    <div class="d-flex align-center flex-wrap ga-3 mb-4 mb-sm-6">
-      <v-btn icon="mdi-arrow-left" variant="text" size="small" to="/admin" class="mr-1" aria-label="Kthehu" />
-      <div class="flex-grow-1">
-        <h1 class="text-h6 text-sm-h5 font-weight-bold">Konfigurimi i providerëve AI</h1>
-        <p class="text-body-2 text-medium-emphasis">STT, përkthimi dhe TTS — prioriteti, fallback-u dhe limitet ndryshojnë pa ndryshuar kodin</p>
-      </div>
-      <v-btn color="primary" variant="flat" prepend-icon="mdi-plus" rounded="lg" @click="openCreate">Shto provider</v-btn>
-    </div>
+  <div class="z-page">
+    <PageHeader title="Shërbimet AI" subtitle="Zëri në tekst, përkthimi dhe zëri i përkthyer, sipas radhës së përdorimit.">
+      <v-btn color="primary" variant="flat" prepend-icon="mdi-plus" @click="openCreate">Shto provider</v-btn>
+    </PageHeader>
 
     <v-alert v-if="error" type="error" variant="tonal" rounded="xl" class="mb-4">{{ error }}</v-alert>
     <v-alert type="info" variant="tonal" rounded="xl" class="mb-4" density="compact">
@@ -76,7 +71,7 @@
         <v-card-actions class="px-6 pb-6 ga-2">
           <v-spacer />
           <v-btn variant="text" @click="dialog = false">Anulo</v-btn>
-          <v-btn color="primary" variant="flat" rounded="lg" :loading="saving" @click="save">Ruaj</v-btn>
+          <v-btn color="primary" variant="flat" :loading="saving" @click="save">Ruaj</v-btn>
         </v-card-actions>
       </v-card>
     </v-dialog>
@@ -93,10 +88,11 @@
     </v-dialog>
 
     <v-snackbar v-model="snack.show" :color="snack.color" timeout="2500">{{ snack.text }}</v-snackbar>
-  </v-container>
+  </div>
 </template>
 
 <script setup>
+import PageHeader from '../../components/shared/PageHeader.vue'
 import { ref, computed, onMounted } from 'vue'
 import { useProviderStore } from '../../stores/provider.js'
 import { useConfigStore } from '../../stores/config.js'

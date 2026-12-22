@@ -64,14 +64,26 @@ Notes:
 | 12 Admin configuration | `/api/admin/settings`, *Admin → Cilësimet* |
 | Usage statistics | `/api/admin/usage`, *Admin → Statistika* |
 
-## Authentication
+## Accounts and roles
 
-* **MVP (default):** no SSO. Teacher/admin screens identify the user with `X-Zana-User` / `X-Zana-Roles`
-  headers (editable in the sidebar). Students are anonymous and receive a signed join token.
-* **Production / Keycloak:** set `OIDC_ENABLED=true`, `ZANA_AUTH_DEV_MODE=false`, `OIDC_URL`,
-  `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`. Roles `teacher` / `admin` come from `realm_access.roles`.
-  CLOSED sessions then require an authenticated user.
-* Set `ZANA_TOKEN_SECRET` to a long random value (required when running more than one node).
+| Role | Created by | Sees |
+|---|---|---|
+| Superadmin | `ZANA_SUPERADMIN_EMAIL` / `ZANA_SUPERADMIN_PASSWORD` at startup | everything: admins, all teachers and sessions, costs, AI providers, settings |
+| Admin | superadmin | own teachers, their sessions, live monitor and statistics (no costs, no settings) |
+| Teacher | admin | own sessions and transcripts |
+| Student | nobody, joins with a code | the session it joined |
+
+* New accounts get a one-time password, shown once to whoever created them. It must be changed at first login;
+  until then the account can do nothing else. Nothing is e-mailed automatically.
+* Disabling an account or resetting its password takes effect on the next request. Disabling an admin also
+  locks out its teachers. Accounts with sessions or teachers can be disabled, not deleted.
+* Lost superadmin password: set a new `ZANA_SUPERADMIN_PASSWORD` and `ZANA_SUPERADMIN_RESET=true`, restart,
+  sign in, then remove the reset variable.
+* Endpoints: `/api/auth/login`, `/api/auth/me`, `/api/auth/change-password`, `/api/users`.
+* Optional Keycloak SSO on the API: `OIDC_ENABLED=true`, `OIDC_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`
+  (roles `superadmin` / `admin` / `teacher` from `realm_access.roles`). The web login uses e-mail and password.
+* `ZANA_AUTH_DEV_MODE=true` trusts `X-Zana-User` / `X-Zana-Roles` headers. Tests only, never on a public server.
+* Set `ZANA_TOKEN_SECRET` to a long random value; without it everybody is signed out at every restart.
 
 ## Configuration (environment)
 
@@ -80,7 +92,10 @@ Notes:
 | `DB_URL`, `DB_USER`, `DB_PASSWORD` | local `zana_live` | PostgreSQL |
 | `ZANA_PUBLIC_BASE_URL` | `http://localhost:5000` | public frontend URL used in QR codes |
 | `ZANA_STORAGE_DIR` | `./data` | TTS audio chunks and optional recordings |
-| `ZANA_TOKEN_SECRET` | random per start | signs join/WebSocket tokens |
+| `ZANA_SUPERADMIN_EMAIL`, `ZANA_SUPERADMIN_PASSWORD` | – | first superadmin, password min. 10 characters |
+| `ZANA_LOGIN_TTL_HOURS` | `168` | how long a login lasts |
+| `ZANA_TOKEN_SECRET` | random per start | signs login, join and WebSocket tokens |
+| `VITE_CONTACT_EMAIL` | – | contact link in the landing page footer (build time) |
 | `ZANA_REDIS_ENABLED`, `REDIS_URL` | `false` | Redis pub/sub for horizontal scaling |
 | `ALLOWED_ORIGINS` | `*` | CORS when the UI is hosted elsewhere |
 | `VITE_API_BASE_URL` / `VITE_WS_BASE_URL` | same origin | only when the frontend is deployed separately (e.g. Vercel) |

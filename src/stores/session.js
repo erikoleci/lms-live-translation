@@ -1,7 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { sessionApi } from '../services/sessionApi.js'
-import { useWorkspaceStore } from './workspace.js'
 
 const RUNNING = ['CREATED', 'WAITING', 'ACTIVE', 'PAUSED']
 
@@ -26,8 +25,7 @@ export const useSessionStore = defineStore('session', () => {
 
   function decorate(s) {
     if (!s) return s
-    const course = useWorkspaceStore().courses.find(c => c.id === s.courseId)
-    return { ...s, courseName: course?.name ?? s.courseId ?? '' }
+    return { ...s, courseName: s.courseId ?? '' }
   }
 
   function getSession(id) {
